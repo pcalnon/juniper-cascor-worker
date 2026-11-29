@@ -50,7 +50,7 @@ annotated-types==0.8.0
     # via
     #   -c requirements.lock
     #   pydantic
-filelock==4.2.4
+filelock==4.3.2
     # via
     #   -c requirements.lock
     #   torch
@@ -70,7 +70,7 @@ juniper-cascor-protocol==0.2.0
     # via
     #   -c requirements.lock
     #   juniper-cascor-worker (pyproject.toml)
-juniper-config-tools==0.1.0
+juniper-config-tools==0.1.1
     # via
     #   -c requirements.lock
     #   juniper-cascor-worker (pyproject.toml)
@@ -86,21 +86,21 @@ networkx==3.7
     # via
     #   -c requirements.lock
     #   torch
-numpy==2.5.4
+numpy==2.5.5
     # via
     #   -c requirements.lock
     #   juniper-cascor-worker (pyproject.toml)
     #   juniper-cascor-model
     #   juniper-cascor-protocol
-pydantic==2.14.1
+pydantic==2.14.4
     # via
     #   -c requirements.lock
     #   juniper-cascor-protocol
-pydantic-core==2.50.1
+pydantic-core==2.50.5
     # via
     #   -c requirements.lock
     #   pydantic
-pyyaml==6.0.3
+pyyaml==6.0.4
     # via
     #   -c requirements.lock
     #   juniper-cascor-model
@@ -119,11 +119,11 @@ typing-extensions==4.16.0
     #   pydantic-core
     #   torch
     #   typing-inspection
-typing-inspection==0.4.4
+typing-inspection==0.4.5
     # via
     #   -c requirements.lock
     #   pydantic
-websockets==17.3
+websockets==17.4
     # via
     #   -c requirements.lock
     #   juniper-cascor-worker (pyproject.toml)
