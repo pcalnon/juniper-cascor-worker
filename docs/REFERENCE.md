@@ -4,7 +4,7 @@
 
 **Version:** 0.1.0
 **Status:** Active
-**Last Updated:** October 26, 2026
+**Last Updated:** November 29, 2026
 **Project:** Juniper - Distributed CasCor Training Worker
 
 ---
@@ -25,6 +25,7 @@
 - [Worktree Quick Reference](#worktree-quick-reference)
 - [Key Files Reference](#key-files-reference)
 - [Troubleshooting](#troubleshooting)
+- [Running Tests Locally](#running-tests-locally)
 - [Test Markers and Commands](#test-markers-and-commands)
 
 ---
@@ -490,6 +491,7 @@ Relocated verbatim from `AGENTS.md` (P3 of the shared-session-memory plan) so it
 | `tests/test_worker_agent.py` | CascorWorkerAgent registration, heartbeat, task handling, binary framing |
 | `tests/test_task_executor.py` | Task execution with mocked cascor imports |
 | `tests/test_ws_connection.py` | WebSocket connect, retry, TLS, binary frames |
+| `tests/test_run_tests.py` | `util/run_tests.py`, the local test runner, against the real workflows; see [Running Tests Locally](#running-tests-locally) |
 
 ### Coverage
 
@@ -503,9 +505,11 @@ bash util/run_coverage.bash   # source of truth (mirrors .github/workflows/ci.ym
 Gates:
 
 - **Aggregate**: 80% package coverage by default (`coverage report --fail-under=${COVERAGE_FAIL_UNDER}`); override with `COVERAGE_FAIL_UNDER=<n>`.
-- **Per-file / pooled statement coverage**: CI installs `juniper-ci-tools>=0.9.0,<0.10.0` and runs `juniper-coverage-gap-map --coverage-json reports/coverage.json --enforce`, failing when any source file is below 90% statement coverage or any packaged sub-module is below 95% statement-weighted pooled coverage.
+- **Per-file / pooled statement coverage**: CI installs `juniper-ci-tools>=0.10.0,<0.11.0` and runs `juniper-coverage-gap-map --coverage-json reports/coverage.json --enforce`, failing when any source file is below 90% statement coverage or any packaged sub-module is below 95% statement-weighted pooled coverage.
 
 `util/run_coverage.bash` writes `reports/coverage.json` and runs both gates locally when `juniper-coverage-gap-map` is installed. If the tool is missing, the helper prints the install hint and skips only the per-file gate; CI always treats the per-file gate as blocking. The script runs the full suite by design so percentages match CI; for a narrower debug loop use plain `pytest`.
+
+`python3 util/run_tests.py unit` runs the same two gates with the commands `ci.yml` runs: see [Running Tests Locally](#running-tests-locally).
 
 ---
 
@@ -644,6 +648,7 @@ Relocated verbatim from `AGENTS.md` § Quick Reference → Key Files (2026-10-26
 | `docs/QUICK_START.md` | 5-minute install and run guide |
 | `docs/DEVELOPER_CHEATSHEET.md` | Quick-reference for common dev tasks |
 | `util/run_coverage.bash` | Local helper that mirrors the CI aggregate coverage gate |
+| `util/run_tests.py` | Local test runner: CI's test lanes with CI's commands (see [Running Tests Locally](#running-tests-locally)) |
 | `.pre-commit-config.yaml` | Pre-commit hook configuration |
 | `.github/workflows/ci.yml` | CI/CD pipeline |
 | `.github/workflows/sequence-safety.yml` | Per-PR **required** sequence-safety screens (symbol-loss + docs) from `juniper-ci-tools` |
@@ -663,11 +668,77 @@ Relocated verbatim from `AGENTS.md` § Quick Reference → Key Files (2026-10-26
 
 ---
 
+## Running Tests Locally
+
+`util/run_tests.py` runs any subset of this repo's tests with the commands CI runs. It reads them from the workflows on every run, so it cannot drift from CI. It installs nothing: install the `[test]` extra (`pip install -e ".[test]"`) into the environment you run it with. The extra carries `juniper-ci-tools>=0.10.0,<0.11.0`, which is both the runner's engine and the per-file gate; without it the script prints the `pip install` that adds it and exits `3`.
+
+**torch.** `unit-tests` installs torch before `.[test]`: the CPU build from `https://download.pytorch.org/whl/cpu`, pinned to the Dockerfile's `ARG TORCH_VERSION` (on macOS, that version from PyPI). In an environment without torch, a bare `pip install -e ".[test]"` on Linux installs the package's `torch>=2.10.0` from PyPI instead, which is the CUDA build. Install torch the way CI does, or use an environment that already has it. The runner cannot evaluate CI's pin, which a shell variable carries, so a lane runs with the environment's torch, and the preflight checks only that torch is installed and meets that floor. When torch is missing, its install hint repeats the pin as the workflow writes it (`torch==${TORCH_VERSION}`), which pip cannot install: use CI's command instead.
+
+```bash
+python3 util/run_tests.py                       # what a pull request gates on: unit-tests and integration-tests
+python3 util/run_tests.py unit                  # the unit tests, then the coverage floor and the per-file gate
+python3 util/run_tests.py config -- -x -vv      # tests/test_config.py alone (gates off); after -- goes to pytest
+python3 util/run_tests.py --changed             # the lanes and test files the branch touches (vs origin/main)
+python3 util/run_tests.py --failed              # the failures of the last run, again
+python3 util/run_tests.py --help                # every selector, option and exit code
+```
+
+**Lanes.** Each lane is a workflow job that runs pytest, named by its job id:
+
+| Selector | What it runs |
+|---|---|
+| `unit-tests` (`unit`) | `ci.yml`'s unit tests: pytest on `tests/` with coverage, then `coverage report --fail-under=${COVERAGE_FAIL_UNDER}` (80, from the workflow's `env:`) and `juniper-coverage-gap-map --enforce`. `tests` names it too |
+| `integration-tests` (`integration`) | `ci.yml`'s `-m integration` run: `tests/test_integration_ws_server.py`, against an in-process `websockets` server on a loopback port. Exit 5 (no tests collected) passes, as the step's `rc=$?` rule makes it pass in CI |
+| `security` | optional: the `Security Scans` job's test step, `tests/test_gitleaks_pr_scan.py` with `GITLEAKS_PARITY_REQUIRED=1`, which makes its skip a failure. Needs the gitleaks binary on `PATH`, or named by `GITLEAKS_BIN`. The job's Gitleaks, Bandit and pip-audit scans are left out: they run no test, and pre-commit runs Bandit locally. The preflight also checks the scanners the job installs (`bandit[sarif]`, `pip-audit`, `setuptools>=82`): a left-out step's installs still count, as CI makes them before the test step |
+| `slow-or-integration-tests` (`slow-or-integration`) | optional: `scheduled-tests.yml`'s nightly `-m integration` run, which CI never runs on a pull request. Its step has no exit-5 rule, so a run that collects no test fails, as it does in CI |
+| `all` (the default) | `unit-tests` and `integration-tests`: every lane a pull request gates on that the `[test]` extra can run |
+| `optional` | `security` and `slow-or-integration-tests`; each runs only when named |
+| `unittest` | every suite a workflow runs with `python3 -m unittest`: none today, as every test here is pytest's |
+
+A test file under `tests/` can be named by path, file name or stem (`tests/test_config.py`, `test_config.py`, `test_config`, `config`), by a glob (`'*image*'`), or narrowed to a class or test (`tests/test_cli.py::TestCLISignalHandler`, or `tests.test_cli.TestCLISignalHandler`). `unit-tests`' pytest then runs on it alone, with the coverage gates off.
+
+**How a lane is read.** A job's steps that run pytest, `coverage report` or a command given `--coverage-json` are its commands. `--list` names every other step as left out, and a left-out step that runs a test is refused instead, so no test is dropped unseen. The runner expands `${{ env.NAME }}`, `$NAME` and `${NAME}` from the workflow's, the job's and the step's `env:` blocks, runs each step with those variables set, and reads the rc-capture idiom (`set +e`, the command, `rc=$?`, `if [ "$rc" = "5" ]; then exit 0; fi`, `exit "$rc"`) as "exit 5 passes". A command it still cannot run without a shell is a usage error that names the step: teach the runner that shape in the same change.
+
+**How it runs.** Every selected job runs (CI stops at the first failure), each step in its own process group with stdin from /dev/null, `-j auto` jobs at a time. A job that fails alongside others is re-run alone, and passes as `RERUN-PASS` if it then passes. Each child gets `PYTHONPATH` set to this checkout, so a lane tests this checkout's code: the preflight refuses a lane whose package would import from somewhere else, and names any missing requirement with the `pip install` that adds it. `TMPDIR` is never the system temp directory, `DISPLAY` and `WAYLAND_DISPLAY` are removed, and the D-Bus session address points nowhere. The coverage data, every `--cov-report` file and the `--junitxml` report go to the run directory, never into the checkout's `reports/`, where CI writes them.
+
+| Option | Effect |
+|---|---|
+| `-k EXPR` | only tests whose name matches (pytest `-k` / unittest `-k`; repeatable). Turns the coverage gates off |
+| `--changed`, `--base REF` | add what the branch touches, against the merge base with `--base` (default `origin/main`): each gating lane whose workflow, installed package, `pyproject.toml` or test directory a changed file is in, else the test files that name a changed file |
+| `--failed`, `--lf` | add the jobs that failed or timed out in the last recorded run of this checkout |
+| `-l`, `--list` | list what the selectors select, the steps left out and why a lane is optional, and exit |
+| `-j N`, `--jobs N` | jobs at once (`auto`: half the CPUs, at most 8). `-j 1` runs them in order |
+| `-x`, `--fail-fast` | start nothing new after the first failure |
+| `--timeout SECONDS` | per step (default 900; `0`: none); the step's process group is killed when it expires |
+| `--no-rerun` | do not re-run a failed job alone |
+| `--no-coverage` | run pytest without coverage and skip the coverage gates |
+| `--python PATH` | the interpreter for every command (default: the one running the script), for example `"$VIRTUAL_ENV/bin/python"` |
+| `-n`, `--dry-run` | print the environment, the preflight and every command; run and write nothing |
+| `--clean-env` | also remove `CLAUDE*`, `JUNIPER_*` and `WTC_*` variables from the children, as on a CI runner |
+| `--tmpdir DIR` | the children's `TMPDIR` (default: the inherited one, else the primary checkout's `tmp/`) |
+| `-s`, `--stream` | show each step's output live (the default when one job is selected) |
+| `-q`, `--quiet` | print only failures and the summary |
+| `--tail N` | lines of a failing step's output to print (default 30) |
+| `--color WHEN` | `auto`, `always` or `never` |
+| `--log-dir DIR` | where run directories go |
+| `--checkout DIR` | the checkout to test (default: the one holding the script) |
+
+Arguments after `--` go to the runner of the selected jobs (`-- -x -vv` for pytest).
+
+**Records.** Each run writes one log per step, `summary.json` (schema 1) and `summary.txt` under the primary checkout's `tmp/run-tests/<checkout name>/<UTC stamp>/`, with a `latest` link, and each lane's coverage data, coverage reports and JUnit XML beside its logs. Nothing is pruned.
+
+**Exit codes.** `0` passed; `1` a job failed or timed out; `2` a usage error, or a workflow the runner cannot read; `3` nothing failed, but a lane could not run (UNAVAILABLE); `5` `-k` matched no test; `130` interrupted.
+
+`util/run_tests.py` is a thin spec over the shared engine, `juniper_ci_tools.run_tests` (juniper-ci-tools 0.10, whose canonical home is juniper-ml's `juniper-ci-tools/` tree). The spec declares this repo's lane strategies, the `OPT_IN` table and the `--help` text as a `RepoSpec`; everything that runs is the engine's. `tests/test_run_tests.py` pins the spec against the real workflows and this section, through the engine's public API only, and the `unit-tests` job collects it with the rest of `tests/`. The engine's own suite is juniper-ml's `juniper-ci-tools/tests/test_run_tests.py`. The `[test]` extra and the two later `juniper-ci-tools` installs in jobs that install it (the per-file gate's, and `dependency-docs`') ask for the same range, the script's `ENGINE_REQUIREMENT`, so no later step replaces the engine a job's tests ran with; `util/run_coverage.bash`'s install hint asks for it too. `util/run_coverage.bash` (`make coverage`) still reproduces the two coverage gates on its own.
+
+---
+
 ## Test Markers and Commands
 
 ### Running Tests
 
 ```bash
+python3 util/run_tests.py           # CI's test lanes, as CI runs them: see Running Tests Locally
 pytest tests/ -v                    # All tests
 pytest tests/ -m unit -v            # Unit tests only
 make coverage                        # Full CI coverage gates
@@ -689,7 +760,7 @@ CI coverage enforcement is additive:
 - `coverage report --fail-under=${COVERAGE_FAIL_UNDER}` checks aggregate package coverage. The default threshold is 80%.
 - `juniper-coverage-gap-map --coverage-json reports/coverage.json --enforce` checks `reports/coverage.json` for at least 90% statement coverage in each source file and at least 95% statement-weighted pooled coverage in each packaged sub-module.
 
-`make coverage` and `bash util/run_coverage.bash` run the full suite because narrowed selections do not reproduce CI percentages. The helper writes `reports/coverage.json` for the per-file gate. Locally, the per-file gate runs only when `juniper-coverage-gap-map` from `juniper-ci-tools>=0.9.0,<0.10.0` is installed; CI installs the tool and fails the `unit-tests` job if the gate reports gaps.
+`make coverage` and `bash util/run_coverage.bash` run the full suite because narrowed selections do not reproduce CI percentages. The helper writes `reports/coverage.json` for the per-file gate. Locally, the per-file gate runs only when `juniper-coverage-gap-map` from `juniper-ci-tools>=0.10.0,<0.11.0` is installed; CI installs the tool and fails the `unit-tests` job if the gate reports gaps.
 
 ### Test Files
 
@@ -701,6 +772,7 @@ CI coverage enforcement is additive:
 | `tests/test_task_executor.py` | Training task execution payload handling |
 | `tests/test_worker.py` | CandidateTrainingWorker lifecycle and state |
 | `tests/test_cli.py` | CLI mode routing, argument parsing, and signal handling |
+| `tests/test_run_tests.py` | `util/run_tests.py`, the local test runner; see [Running Tests Locally](#running-tests-locally) |
 | `tests/conftest.py` | Shared fixtures |
 
 ### Quality Checks
@@ -714,6 +786,6 @@ isort --check-only juniper_cascor_worker              # Import order
 
 ---
 
-**Last Updated:** October 26, 2026
+**Last Updated:** November 29, 2026
 **Version:** 0.1.0
 **Maintainer:** Paul Calnon

@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`util/run_tests.py` runs any subset of the tests locally, with the commands CI runs** (new, with
+  `tests/test_run_tests.py`). It is a thin `RepoSpec` over the shared engine, `juniper_ci_tools.run_tests` in
+  juniper-ci-tools 0.10.0, and step 5.2 of § 4.3 in juniper-ml's
+  `notes/JUNIPER_2026-11-26_JUNIPER-ECOSYSTEM_RUN-TESTS-ENGINE-EXTRACTION-PROPOSAL.md` (the Overtoad ruled option A of
+  that proposal on 2026-11-26).
+  - Every workflow job that runs pytest is a lane, read from the workflows on every run: `unit-tests` (pytest on
+    `tests/` with coverage, then the 80% floor and the per-file gate), `integration-tests` (`-m integration`, exit 5
+    passes as in CI), and two that `all` leaves out: `security` (needs the gitleaks binary) and the nightly
+    `slow-or-integration-tests`. Reports go to a run directory under the primary checkout's `tmp/`, never into
+    `reports/`. `docs/REFERENCE.md` § Running Tests Locally documents it; `AGENTS.md` points at it.
+  - The script installs nothing, torch included. CI pins torch to the Dockerfile's `ARG TORCH_VERSION` through a
+    shell variable, which the engine cannot evaluate, so the preflight checks only that torch is installed and meets
+    the package's `torch>=2.10.0` floor.
+  - **The `[test]` extra gains `juniper-ci-tools>=0.10.0,<0.11.0`**: every job that collects `tests/` loads the
+    runner. `ci.yml`'s two later installs in jobs that install `.[test]`, the per-file gate step and
+    `dependency-docs`, move from `>=0.9.0,<0.10.0` to the same range; the old one would have downgraded the engine to
+    0.9.1, and `dependency-docs` would have recorded 0.9.1 in `conf/requirements_ci.txt`. The `docs` job,
+    `sequence-safety.yml` and `main-verify.yml` keep `>=0.9.0,<0.10.0`: they install juniper-ci-tools alone, and no
+    lane reads their installs. `util/run_coverage.bash`'s install hint and the per-file gate's range in
+    `docs/REFERENCE.md` and `docs/DEVELOPER_CHEATSHEET.md` (1.1.6) follow the gate, as #193 kept them.
+  - `tests/test_run_tests.py` (19 tests) pins the spec against the real workflows and the docs through the engine's
+    public API only, so an engine patch release cannot break it. CI's `unit-tests` job collects it.
 - **CI runs the tests on Python 3.15 as well, as informational legs that block nothing.** Phase 1 of the ecosystem's
   Python 3.15 migration (the Overtoad's request of 2026-11-14): 3.15 results are reported, and no merge, commit or
   deployment waits on them.
