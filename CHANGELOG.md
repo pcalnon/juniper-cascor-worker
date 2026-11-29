@@ -69,6 +69,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **torch 2.14.0 → 2.15.0: the Dockerfile's `ARG TORCH_VERSION` and the recipe in `requirements-cpu.lock`'s
+  header (Overtoad ruling 2026-11-29).** `lockfile-update.yml` regenerates `requirements.lock` with torch unpinned
+  and `--upgrade`. So the regeneration this change's `pyproject.toml` edit set off resolved PyPI's newest torch,
+  2.15.0, and its CUDA stack: `cuda-toolkit` 13.2.2 without `curand`, `nvidia-cudnn-cu13` 9.26.0.51,
+  `nvidia-nvshmem-cu13` 3.7.2 and `triton` 3.9.0, exactly what torch 2.15.0 requires on Linux. The workflow derives
+  `requirements-cpu.lock` from the Dockerfile's pin, though, and 2.14.0 needs `cuda-toolkit` 13.0.3 with `curand`,
+  as `main`'s lock had.
+  - The GPU lock, the image and CI's unit tests, which install `torch==${TORCH_VERSION}+cpu`, now name one torch.
+  - The PyTorch CPU index serves `torch==2.15.0+cpu` for CPython 3.12 to 3.15 on x86_64 and aarch64, which covers
+    both image architectures and every CI leg. PyPI serves the macOS arm64 wheels the macOS leg installs.
+  - Run locally with uv 0.11.8, the bot's version, the regeneration recipe with the new override reproduces both
+    locks' pins exactly.
+  - Unchanged: `lockfile-update.yml` still resolves the GPU lock against an unpinned torch, so the next torch release
+    can open the same gap.
 - **`agents-md-touch-up.yml` pins `actions/checkout` to a commit SHA (Overtoad ruling 2026-11-03).** It checked out with
   the `v7.0.1` tag, the only tag-only `actions/checkout` in `.github/workflows/`. It now uses
   `3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1`, the commit that tag resolves to and the pin every other

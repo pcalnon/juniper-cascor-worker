@@ -45,7 +45,7 @@ RUN pip install --no-cache-dir --upgrade pip wheel setuptools
 # and had drifted from the GPU lock on 10 of 19 shared pins, because lockfile-update.yml
 # regenerates requirements.lock alone -- the CI checks are name-presence only, so nothing
 # went red. Bump ARG TORCH_VERSION and re-run the lock header's recipe together.
-ARG TORCH_VERSION=2.14.0
+ARG TORCH_VERSION=2.15.0
 ARG TORCH_CPU_INDEX=https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir "torch==${TORCH_VERSION}+cpu" --index-url "${TORCH_CPU_INDEX}"
 
