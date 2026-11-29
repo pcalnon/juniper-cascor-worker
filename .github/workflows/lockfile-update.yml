@@ -5,10 +5,10 @@
 # Application:   juniper_cascor_worker
 # File Name:     lockfile-update.yml
 # Author:        Paul Calnon
-# Version:       0.1.1
+# Version:       0.2.0
 #
 # Date Created:  2026-05-02
-# Last Modified: 2026-11-24
+# Last Modified: 2026-11-29
 #
 # License:       MIT License
 # Copyright:     Copyright (c) 2024-2026 Paul Calnon
@@ -52,13 +52,30 @@
 #    Freshness gate is constraint-mode and does NOT fail on newer-upstream-exists,
 #    so skipping release/** leaves it green.
 #
-#    The GPU lockfile was compiled with:
-#       uv pip compile pyproject.toml --no-emit-package torch -o requirements.lock
-#    This workflow preserves that invocation so the regeneration is
-#    bit-for-bit consistent with the existing lockfile header. The CPU lock's own
-#    recipe lives in requirements-cpu.lock's header and is mirrored by the step
-#    below; the torch pin it needs is read from the Dockerfile's ARG TORCH_VERSION
-#    rather than restated here, so there is one source of truth for it.
+#    The GPU lockfile is compiled against the torch the image ships (run from
+#    the repo root):
+#       mkdir -p tmp
+#       echo "torch==$(sed -n 's/^ARG TORCH_VERSION=//p' Dockerfile)" > tmp/torch-constraint
+#       uv pip compile pyproject.toml --no-emit-package torch \
+#         --constraint tmp/torch-constraint --upgrade -o requirements.lock
+#    uv writes that command, less --upgrade, as the lock's header. The constraint
+#    file's path is repo-relative because it lands in that header; tmp/ is
+#    gitignored, and the commit step commits the two locks only.
+#
+#    torch is held at the Dockerfile's ARG TORCH_VERSION since 2026-11-29. Before
+#    that the recipe had no constraint, so --upgrade resolved PyPI's newest torch
+#    and the GPU lock took THAT release's CUDA stack, while requirements-cpu.lock,
+#    the image and CI's unit tests follow the ARG. worker#239's pyproject edit
+#    dragged the GPU lock to torch 2.15.0's stack (cuda-toolkit 13.2.2, no
+#    nvidia-curand) under a Dockerfile pinning 2.14.0 (13.0.3, with curand), and
+#    nothing went red: ci.yml's Lockfile Freshness gate resolved torch unpinned as
+#    well. It now resolves under the same constraint, so a GPU lock holding
+#    another torch's stack fails it.
+#
+#    The CPU lock's own recipe lives in requirements-cpu.lock's header and is
+#    mirrored by the step below. Both steps read the torch pin from the
+#    Dockerfile's ARG TORCH_VERSION rather than restating it here, so there is
+#    one source of truth for it.
 #####################################################################################################################################################################################################
 
 name: Update Lockfile (Dependabot)
@@ -138,17 +155,33 @@ jobs:
       - name: Regenerate requirements.lock
         if: steps.gate.outputs.proceed == 'true'
         run: |
+          set -euo pipefail
+
           echo "╔════════════════════════════════════════════════════════════╗"
           echo "║       Juniper Cascor Worker - Regenerate Lockfile          ║"
           echo "╚════════════════════════════════════════════════════════════╝"
 
+          # Resolve at the torch the image and CI's unit tests install, the Dockerfile's
+          # ARG TORCH_VERSION, never at PyPI's newest: torch's CUDA stack differs between
+          # releases (2.14.0 needs cuda-toolkit 13.0.3 and nvidia-curand, 2.15.0 needs 13.2.2
+          # and no curand), and the CPU step below derives its lock from this one.
+          TORCH_VERSION="$(sed -n 's/^ARG TORCH_VERSION=//p' Dockerfile)"
+          if [ -z "${TORCH_VERSION}" ]; then
+            echo "::error::Dockerfile declares no ARG TORCH_VERSION — cannot resolve requirements.lock against the torch the image ships."
+            exit 1
+          fi
+          mkdir -p tmp
+          echo "torch==${TORCH_VERSION}" > tmp/torch-constraint
+
           # --upgrade is required because uv pip compile reads the existing -o
           # file as pins by default and won't bump transitive deps without it.
-          # --no-emit-package torch matches the existing lockfile header — torch
-          # is installed separately (see CI install steps) so we deliberately
-          # omit it from the compiled pin set.
+          # --no-emit-package torch keeps torch itself out of the lock: it is
+          # installed separately (see the CI install steps and the Dockerfile).
+          # The constraint's path is repo-relative because uv writes this
+          # command into the lock's header.
           uv pip compile pyproject.toml \
             --no-emit-package torch \
+            --constraint tmp/torch-constraint \
             --upgrade \
             -o requirements.lock
 

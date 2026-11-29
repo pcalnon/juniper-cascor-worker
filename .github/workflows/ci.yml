@@ -1006,18 +1006,42 @@ jobs:
           echo "║       juniper-cascor-worker - Lockfile Freshness Check     ║"
           echo "╚════════════════════════════════════════════════════════════╝"
 
-          # Resolve pyproject.toml using the committed lockfile as constraints.
-          # Passes when the pinned versions still satisfy pyproject.toml. Does
+          # Resolve pyproject.toml using the committed lockfile as constraints,
+          # with torch held at the Dockerfile's ARG TORCH_VERSION: the torch the
+          # image and the unit tests install. Passes when the pinned versions
+          # still satisfy pyproject.toml and are that torch's dependencies. Does
           # NOT fail just because newer versions exist on PyPI — that is the
-          # whole point of pinning. Fails only when pyproject.toml has drifted
-          # from what the lockfile can support: a new dep was added, a min was
-          # bumped past a pin, or an entry was removed. Refresh by running:
+          # whole point of pinning. Fails when pyproject.toml has drifted from
+          # what the lockfile can support (a new dep was added, a min was bumped
+          # past a pin, or an entry was removed), or when the lock holds another
+          # torch's CUDA stack. Until 2026-11-29 torch was unpinned here, so a
+          # GPU lock resolved for PyPI's newest torch passed (worker#239: 2.15.0's
+          # stack under a Dockerfile pinning 2.14.0). Refresh with the recipe in
+          # lockfile-update.yml's header, from the repo root:
+          #   mkdir -p tmp
+          #   echo "torch==$(sed -n 's/^ARG TORCH_VERSION=//p' Dockerfile)" > tmp/torch-constraint
           #   uv pip compile pyproject.toml --no-emit-package torch \
-          #     --upgrade -o requirements.lock
-          uv pip compile pyproject.toml \
+          #     --constraint tmp/torch-constraint --upgrade -o requirements.lock
+          TORCH_VERSION="$(sed -n 's/^ARG TORCH_VERSION=//p' Dockerfile)"
+          if [ -z "${TORCH_VERSION}" ]; then
+            echo "::error::Dockerfile declares no ARG TORCH_VERSION — cannot check requirements.lock against the torch the image ships"
+            exit 1
+          fi
+          mkdir -p tmp
+          echo "torch==${TORCH_VERSION}" > tmp/torch-constraint
+          REFRESH="mkdir -p tmp; echo \"torch==${TORCH_VERSION}\" > tmp/torch-constraint; uv pip compile pyproject.toml --no-emit-package torch --constraint tmp/torch-constraint --upgrade -o requirements.lock"
+
+          # A lock resolved for another torch usually fails here, not at the diff:
+          # its CUDA pins contradict the torch constraint, so uv finds no solution.
+          if ! uv pip compile pyproject.toml \
             --no-emit-package torch \
             --constraint requirements.lock \
-            -o /tmp/requirements.lock.check
+            --constraint tmp/torch-constraint \
+            -o /tmp/requirements.lock.check; then
+            echo ""
+            echo "::error::requirements.lock does not resolve with torch==${TORCH_VERSION} (the Dockerfile's ARG TORCH_VERSION): it holds another torch's dependencies, or pyproject.toml no longer fits it — refresh with: ${REFRESH}"
+            exit 1
+          fi
 
           # Compare only the resolved pin lines (pkg==version), ignoring
           # comments. uv's --constraint mode adds "# -c requirements.lock"
@@ -1028,11 +1052,11 @@ jobs:
 
           if ! diff -u /tmp/lock_pins /tmp/check_pins; then
             echo ""
-            echo "::error::requirements.lock no longer satisfies pyproject.toml — refresh with: uv pip compile pyproject.toml --no-emit-package torch --upgrade -o requirements.lock"
+            echo "::error::requirements.lock no longer satisfies pyproject.toml with torch==${TORCH_VERSION} — refresh with: ${REFRESH}"
             exit 1
           fi
 
-          echo "::notice::requirements.lock satisfies pyproject.toml ✓"
+          echo "::notice::requirements.lock satisfies pyproject.toml with torch==${TORCH_VERSION} ✓"
 
       - name: Check requirements-cpu.lock contains every pyproject dep
         # Constraint-mode regen of requirements-cpu.lock is non-trivial because
