@@ -81,6 +81,11 @@ test = [
     # has been deleted; PyYAML is still required because the new
     # console script needs it on the runner.)
     "pyyaml>=6.0",
+    # util/run_tests.py is a thin spec over juniper_ci_tools.run_tests, which ships in
+    # juniper-ci-tools 0.10, and tests/test_run_tests.py loads it: every job that collects
+    # tests/ needs it. The range is util/run_tests.py's ENGINE_REQUIREMENT, and ci.yml's
+    # later juniper-ci-tools installs ask for the same one (tests/test_run_tests.py checks).
+    "juniper-ci-tools>=0.10.0,<0.11.0",
 ]
 dev = [
     "juniper-cascor-worker[test]",
@@ -147,6 +152,13 @@ filterwarnings = [
     # emits a RuntimeWarning that filterwarnings='error' would otherwise
     # promote into a collection failure.
     "ignore:The global interpreter lock \\(GIL\\) has been enabled to load module:RuntimeWarning",
+    # torch 2.15 warns once per process that it is "Skipping device Apple Paravirtual device
+    # that does not support Metal 2.0" when a CandidateUnit trains on a macOS VM whose only
+    # GPU is that paravirtual device (GitHub's macos-latest runners). It is torch describing
+    # the runner's GPU, not a fault in the worker: 2.14 did not emit it, and Linux and the
+    # image have no Metal device. Under "error" it raised inside training, the executor
+    # reported a failed task, and tests/test_cw05_wave1_candidate_execution.py failed.
+    "ignore:Skipping device .* that does not support Metal:UserWarning",
 ]
 markers = [
     "unit: Unit tests",

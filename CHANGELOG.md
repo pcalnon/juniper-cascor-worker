@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`util/run_tests.py` runs any subset of the tests locally, with the commands CI runs** (new, with
+  `tests/test_run_tests.py`). It is a thin `RepoSpec` over the shared engine, `juniper_ci_tools.run_tests` in
+  juniper-ci-tools 0.10.0, and step 5.2 of § 4.3 in juniper-ml's
+  `notes/JUNIPER_2026-11-26_JUNIPER-ECOSYSTEM_RUN-TESTS-ENGINE-EXTRACTION-PROPOSAL.md` (the Overtoad ruled option A of
+  that proposal on 2026-11-26).
+  - Every workflow job that runs pytest is a lane, read from the workflows on every run: `unit-tests` (pytest on
+    `tests/` with coverage, then the 80% floor and the per-file gate), `integration-tests` (`-m integration`, exit 5
+    passes as in CI), and two that `all` leaves out: `security` (needs the gitleaks binary) and the nightly
+    `slow-or-integration-tests`. Reports go to a run directory under the primary checkout's `tmp/`, never into
+    `reports/`. `docs/REFERENCE.md` § Running Tests Locally documents it; `AGENTS.md` points at it.
+  - The script installs nothing, torch included. CI pins torch to the Dockerfile's `ARG TORCH_VERSION` through a
+    shell variable, which the engine cannot evaluate, so the preflight checks only that torch is installed and meets
+    the package's `torch>=2.10.0` floor.
+  - **The `[test]` extra gains `juniper-ci-tools>=0.10.0,<0.11.0`**: every job that collects `tests/` loads the
+    runner. `ci.yml`'s two later installs in jobs that install `.[test]`, the per-file gate step and
+    `dependency-docs`, move from `>=0.9.0,<0.10.0` to the same range; the old one would have downgraded the engine to
+    0.9.1, and `dependency-docs` would have recorded 0.9.1 in `conf/requirements_ci.txt`. The `docs` job,
+    `sequence-safety.yml` and `main-verify.yml` keep `>=0.9.0,<0.10.0`: they install juniper-ci-tools alone, and no
+    lane reads their installs. `util/run_coverage.bash`'s install hint and the per-file gate's range in
+    `docs/REFERENCE.md` and `docs/DEVELOPER_CHEATSHEET.md` (1.1.6) follow the gate, as #193 kept them.
+  - `tests/test_run_tests.py` (19 tests) pins the spec against the real workflows and the docs through the engine's
+    public API only, so an engine patch release cannot break it. CI's `unit-tests` job collects it.
 - **CI runs the tests on Python 3.15 as well, as informational legs that block nothing.** Phase 1 of the ecosystem's
   Python 3.15 migration (the Overtoad's request of 2026-11-14): 3.15 results are reported, and no merge, commit or
   deployment waits on them.
@@ -47,6 +69,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **torch 2.14.0 → 2.15.0: the Dockerfile's `ARG TORCH_VERSION` and the recipe in `requirements-cpu.lock`'s
+  header (Overtoad ruling 2026-11-29).** `lockfile-update.yml` regenerates `requirements.lock` with torch unpinned
+  and `--upgrade`. So the regeneration this change's `pyproject.toml` edit set off resolved PyPI's newest torch,
+  2.15.0, and its CUDA stack: `cuda-toolkit` 13.2.2 without `curand`, `nvidia-cudnn-cu13` 9.26.0.51,
+  `nvidia-nvshmem-cu13` 3.7.2 and `triton` 3.9.0, exactly what torch 2.15.0 requires on Linux. The workflow derives
+  `requirements-cpu.lock` from the Dockerfile's pin, though, and 2.14.0 needs `cuda-toolkit` 13.0.3 with `curand`,
+  as `main`'s lock had.
+  - The GPU lock, the image and CI's unit tests, which install `torch==${TORCH_VERSION}+cpu`, now name one torch.
+  - The PyTorch CPU index serves `torch==2.15.0+cpu` for CPython 3.12 to 3.15 on x86_64 and aarch64, which covers
+    both image architectures and every CI leg. PyPI serves the macOS arm64 wheels the macOS leg installs.
+  - Run locally with uv 0.11.8, the bot's version, the regeneration recipe with the new override reproduces both
+    locks' pins exactly.
+  - `pyproject.toml`'s pytest `filterwarnings` ignores one torch 2.15 `UserWarning`: `Skipping device ... that does
+    not support Metal`, which it emits once per process. On `macos-latest`, whose VM GPU is the "Apple Paravirtual
+    device", it fired while a `CandidateUnit` trained, and `error` turned it into a failed task in
+    `tests/test_cw05_wave1_candidate_execution.py`. 2.14 did not emit it, and Linux and the image have no Metal
+    device. Every other warning is still an error.
+  - Unchanged: `lockfile-update.yml` still resolves the GPU lock against an unpinned torch, so the next torch release
+    can open the same gap.
 - **`agents-md-touch-up.yml` pins `actions/checkout` to a commit SHA (Overtoad ruling 2026-11-03).** It checked out with
   the `v7.0.1` tag, the only tag-only `actions/checkout` in `.github/workflows/`. It now uses
   `3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1`, the commit that tag resolves to and the pin every other
