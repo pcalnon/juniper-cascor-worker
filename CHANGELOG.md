@@ -81,6 +81,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     both image architectures and every CI leg. PyPI serves the macOS arm64 wheels the macOS leg installs.
   - Run locally with uv 0.11.8, the bot's version, the regeneration recipe with the new override reproduces both
     locks' pins exactly.
+  - `pyproject.toml`'s pytest `filterwarnings` ignores one torch 2.15 `UserWarning`: `Skipping device ... that does
+    not support Metal`, which it emits once per process. On `macos-latest`, whose VM GPU is the "Apple Paravirtual
+    device", it fired while a `CandidateUnit` trained, and `error` turned it into a failed task in
+    `tests/test_cw05_wave1_candidate_execution.py`. 2.14 did not emit it, and Linux and the image have no Metal
+    device. Every other warning is still an error.
   - Unchanged: `lockfile-update.yml` still resolves the GPU lock against an unpinned torch, so the next torch release
     can open the same gap.
 - **`agents-md-touch-up.yml` pins `actions/checkout` to a commit SHA (Overtoad ruling 2026-11-03).** It checked out with
