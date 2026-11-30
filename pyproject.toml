@@ -85,7 +85,7 @@ test = [
     # juniper-ci-tools 0.10, and tests/test_run_tests.py loads it: every job that collects
     # tests/ needs it. The range is util/run_tests.py's ENGINE_REQUIREMENT, and ci.yml's
     # later juniper-ci-tools installs ask for the same one (tests/test_run_tests.py checks).
-    "juniper-ci-tools>=0.10.0,<0.11.0",
+    "juniper-ci-tools>=0.10.0,<0.12.0",
 ]
 dev = [
     "juniper-cascor-worker[test]",
