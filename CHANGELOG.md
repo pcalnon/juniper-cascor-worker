@@ -69,6 +69,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The run_tests engine pin admits juniper-ci-tools 0.11.x: `juniper-ci-tools>=0.10.0,<0.12.0`** (was `<0.11.0`), in
+  the `[test]` extra, `util/run_tests.py`'s `ENGINE_REQUIREMENT`, `ci.yml`'s two later installs,
+  `util/run_coverage.bash`, `docs/REFERENCE.md` and `docs/DEVELOPER_CHEATSHEET.md` (the runner suite holds every
+  stated range equal to the per-file gate's install). Pin policy B, which the Overtoad ruled on 2026-11-30 (§ 9.4 of
+  juniper-ml's `notes/JUNIPER_2026-11-29_JUNIPER-ECOSYSTEM_RUN-TESTS-ENGINE-0-11-0-DESIGN.md`): a repo already on the
+  shared engine widens its ceiling before engine 0.11.0's Release, so one environment can hold the 0.11.x engine that
+  juniper-canopy and juniper-deploy will adopt without this repo's runner suite failing its installed-engine range
+  check. The floor stays at 0.10.0; it rises only in the pull request whose spec first uses a 0.11.0 field.
 - **torch 2.14.0 → 2.15.0: the Dockerfile's `ARG TORCH_VERSION` and the recipe in `requirements-cpu.lock`'s
   header (Overtoad ruling 2026-11-29).** `lockfile-update.yml` regenerates `requirements.lock` with torch unpinned
   and `--upgrade`. So the regeneration this change's `pyproject.toml` edit set off resolved PyPI's newest torch,

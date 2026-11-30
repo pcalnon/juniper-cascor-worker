@@ -505,7 +505,7 @@ bash util/run_coverage.bash   # source of truth (mirrors .github/workflows/ci.ym
 Gates:
 
 - **Aggregate**: 80% package coverage by default (`coverage report --fail-under=${COVERAGE_FAIL_UNDER}`); override with `COVERAGE_FAIL_UNDER=<n>`.
-- **Per-file / pooled statement coverage**: CI installs `juniper-ci-tools>=0.10.0,<0.11.0` and runs `juniper-coverage-gap-map --coverage-json reports/coverage.json --enforce`, failing when any source file is below 90% statement coverage or any packaged sub-module is below 95% statement-weighted pooled coverage.
+- **Per-file / pooled statement coverage**: CI installs `juniper-ci-tools>=0.10.0,<0.12.0` and runs `juniper-coverage-gap-map --coverage-json reports/coverage.json --enforce`, failing when any source file is below 90% statement coverage or any packaged sub-module is below 95% statement-weighted pooled coverage.
 
 `util/run_coverage.bash` writes `reports/coverage.json` and runs both gates locally when `juniper-coverage-gap-map` is installed. If the tool is missing, the helper prints the install hint and skips only the per-file gate; CI always treats the per-file gate as blocking. The script runs the full suite by design so percentages match CI; for a narrower debug loop use plain `pytest`.
 
@@ -670,7 +670,7 @@ Relocated verbatim from `AGENTS.md` § Quick Reference → Key Files (2026-10-26
 
 ## Running Tests Locally
 
-`util/run_tests.py` runs any subset of this repo's tests with the commands CI runs. It reads them from the workflows on every run, so it cannot drift from CI. It installs nothing: install the `[test]` extra (`pip install -e ".[test]"`) into the environment you run it with. The extra carries `juniper-ci-tools>=0.10.0,<0.11.0`, which is both the runner's engine and the per-file gate; without it the script prints the `pip install` that adds it and exits `3`.
+`util/run_tests.py` runs any subset of this repo's tests with the commands CI runs. It reads them from the workflows on every run, so it cannot drift from CI. It installs nothing: install the `[test]` extra (`pip install -e ".[test]"`) into the environment you run it with. The extra carries `juniper-ci-tools>=0.10.0,<0.12.0`, which is both the runner's engine and the per-file gate; without it the script prints the `pip install` that adds it and exits `3`.
 
 **torch.** `unit-tests` installs torch before `.[test]`: the CPU build from `https://download.pytorch.org/whl/cpu`, pinned to the Dockerfile's `ARG TORCH_VERSION` (on macOS, that version from PyPI). In an environment without torch, a bare `pip install -e ".[test]"` on Linux installs the package's `torch>=2.10.0` from PyPI instead, which is the CUDA build. Install torch the way CI does, or use an environment that already has it. The runner cannot evaluate CI's pin, which a shell variable carries, so a lane runs with the environment's torch, and the preflight checks only that torch is installed and meets that floor. When torch is missing, its install hint repeats the pin as the workflow writes it (`torch==${TORCH_VERSION}`), which pip cannot install: use CI's command instead.
 
@@ -760,7 +760,7 @@ CI coverage enforcement is additive:
 - `coverage report --fail-under=${COVERAGE_FAIL_UNDER}` checks aggregate package coverage. The default threshold is 80%.
 - `juniper-coverage-gap-map --coverage-json reports/coverage.json --enforce` checks `reports/coverage.json` for at least 90% statement coverage in each source file and at least 95% statement-weighted pooled coverage in each packaged sub-module.
 
-`make coverage` and `bash util/run_coverage.bash` run the full suite because narrowed selections do not reproduce CI percentages. The helper writes `reports/coverage.json` for the per-file gate. Locally, the per-file gate runs only when `juniper-coverage-gap-map` from `juniper-ci-tools>=0.10.0,<0.11.0` is installed; CI installs the tool and fails the `unit-tests` job if the gate reports gaps.
+`make coverage` and `bash util/run_coverage.bash` run the full suite because narrowed selections do not reproduce CI percentages. The helper writes `reports/coverage.json` for the per-file gate. Locally, the per-file gate runs only when `juniper-coverage-gap-map` from `juniper-ci-tools>=0.10.0,<0.12.0` is installed; CI installs the tool and fails the `unit-tests` job if the gate reports gaps.
 
 ### Test Files
 

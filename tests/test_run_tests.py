@@ -52,7 +52,7 @@ AGENTS = REPO_ROOT / "AGENTS.md"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 SECTION = "## Running Tests Locally"
 ENGINE_PIN = re.compile(r"juniper-ci-tools[^\"'\s]*")
-# A juniper-ci-tools version range as prose and scripts state one (`juniper-ci-tools>=0.10.0,<0.11.0`): comparators and
+# A juniper-ci-tools version range as prose and scripts state one (`juniper-ci-tools>=0.10.0,<0.12.0`): comparators and
 # versions only, so neither a path (juniper-ci-tools/tests/...), a quote, an escape nor a full stop is read as part of it.
 STATED_RANGE = re.compile(r"juniper-ci-tools[<>=!~]=?\d+(?:\.\d+)*(?:,[<>=!~]=?\d+(?:\.\d+)*)*")
 # The files that state the range CI's per-file coverage gate installs (juniper-cascor-worker#193 kept them in step).

@@ -54,7 +54,7 @@ import sys
 
 # The juniper-ci-tools releases this spec is written for: the [test] extra, and every workflow job that installs
 # .[test] and then juniper-ci-tools again, ask for exactly this (tests/test_run_tests.py checks both).
-ENGINE_REQUIREMENT = "juniper-ci-tools>=0.10.0,<0.11.0"
+ENGINE_REQUIREMENT = "juniper-ci-tools>=0.10.0,<0.12.0"
 
 try:
     from juniper_ci_tools import run_tests as rt
