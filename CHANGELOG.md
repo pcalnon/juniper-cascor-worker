@@ -86,8 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     device", it fired while a `CandidateUnit` trained, and `error` turned it into a failed task in
     `tests/test_cw05_wave1_candidate_execution.py`. 2.14 did not emit it, and Linux and the image have no Metal
     device. Every other warning is still an error.
-  - Unchanged: `lockfile-update.yml` still resolves the GPU lock against an unpinned torch, so the next torch release
-    can open the same gap.
+  - `lockfile-update.yml` resolved the GPU lock against an unpinned torch, so the next torch release could open the
+    same gap. Fixed: the bot and the Lockfile Freshness gate now hold torch at `ARG TORCH_VERSION` (under Fixed).
 - **`agents-md-touch-up.yml` pins `actions/checkout` to a commit SHA (Overtoad ruling 2026-11-03).** It checked out with
   the `v7.0.1` tag, the only tag-only `actions/checkout` in `.github/workflows/`. It now uses
   `3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1`, the commit that tag resolves to and the pin every other
@@ -109,6 +109,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Key Files table moved verbatim to `docs/REFERENCE.md`.
 
 ### Fixed
+
+- **`requirements.lock` follows the torch the image ships: the lockfile bot resolves it, and the Lockfile Freshness
+  gate checks it, at the Dockerfile's `ARG TORCH_VERSION`.** `lockfile-update.yml` regenerated the GPU lock with torch
+  unpinned and `--upgrade`, so the lock took the CUDA stack of PyPI's newest torch, while `requirements-cpu.lock`, the
+  image and CI's unit tests follow the Dockerfile's pin. `ci.yml`'s required Lockfile Freshness gate resolved torch
+  unpinned as well, and the lock-parity test compares only the pins outside the CUDA stack, so nothing went red.
+  #239's `pyproject.toml` edit set the bot off after torch 2.15.0 shipped: the lock gained 2.15.0's stack
+  (`cuda-toolkit` 13.2.2, no `nvidia-curand`) under a Dockerfile pinning 2.14.0 (13.0.3, with curand), and the
+  Overtoad ruled the torch bump that made them agree.
+  - Both steps read `ARG TORCH_VERSION` out of the Dockerfile, refuse when it is absent, and write
+    `torch==${TORCH_VERSION}` to `tmp/torch-constraint`, which `uv pip compile` takes as `--constraint`. The path is
+    repo-relative because uv writes the bot's command into the lock's header; `tmp/` is gitignored, and the bot
+    commits the two locks only.
+  - The gate now fails a lock resolved for another torch: its CUDA pins contradict the constraint, so uv finds no
+    solution, or the pins differ. Its error gives the constrained recipe; the old hint's command reproduced the defect.
+    Measured with uv 0.11.8 against `main`'s lock: the gate passes with the Dockerfile at 2.15.0 and fails at 2.14.0
+    (`No solution found`), while the old form passed both.
+  - `requirements.lock` is regenerated with the new recipe. Only its header line changes: the pins are identical, at
+    2.15.0, with `--upgrade`.
+  - `tests/test_cuda_lock_follows_dockerfile_torch.py` (7 tests) runs each step's own `run:` block against a stand-in
+    `uv` and a Dockerfile naming torch 9.8.7: the constraint the bot and the gate pass, the gate's three outcomes,
+    both refusals, and the lock's header. juniper-ml's
+    `util/ad-hoc/2026-11-29_cascor_worker_lock_bot_mutation_check.py` measured it: the control passes, and all 12
+    mutants are killed, among them `main`'s copy of each of the three files.
+  - Unchanged: the bot still runs only on a `pyproject.toml` change or a Dependabot push. A pull request that bumps
+    `ARG TORCH_VERSION` alone now fails the gate whenever the new torch's dependencies differ from the lock's, until
+    both locks are regenerated with the recipes in their headers.
 
 - **The nightly `scheduled-tests.yml` lane runs again under pytest 9.2.0: it selects `-m integration`.** The workflow
   came from juniper-ml's `notes/templates/ci/scheduled-tests.yml` and kept the template's default selector,
