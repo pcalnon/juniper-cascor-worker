@@ -10,7 +10,33 @@ import threading
 from juniper_config_tools import env_with_legacy_alias
 
 from juniper_cascor_worker.config import _resolve
-from juniper_cascor_worker.constants import DEFAULT_HEARTBEAT_INTERVAL, DEFAULT_LOG_LEVEL, DEFAULT_MANAGER_HOST, DEFAULT_MANAGER_PORT, DEFAULT_MP_CONTEXT, DEFAULT_NUM_WORKERS, DEFAULT_TASK_TIMEOUT, ENV_AUTH_TOKEN, ENV_AUTHKEY, ENV_SERVER_URL, ENV_TASK_TIMEOUT, LEGACY_ENV_API_KEY, LEGACY_ENV_AUTH_TOKEN, LEGACY_ENV_AUTHKEY, LEGACY_ENV_SERVER_URL, LEGACY_ENV_TASK_TIMEOUT, LOG_FORMAT, VALID_LOG_LEVELS, VALID_MP_CONTEXTS
+from juniper_cascor_worker.constants import (
+    DEFAULT_HEALTH_BIND,
+    DEFAULT_HEALTH_PORT,
+    DEFAULT_HEARTBEAT_INTERVAL,
+    DEFAULT_LOG_LEVEL,
+    DEFAULT_MANAGER_HOST,
+    DEFAULT_MANAGER_PORT,
+    DEFAULT_MP_CONTEXT,
+    DEFAULT_NUM_WORKERS,
+    DEFAULT_TASK_TIMEOUT,
+    ENV_AUTH_TOKEN,
+    ENV_AUTHKEY,
+    ENV_HEALTH_BIND,
+    ENV_HEALTH_PORT,
+    ENV_SERVER_URL,
+    ENV_TASK_TIMEOUT,
+    LEGACY_ENV_API_KEY,
+    LEGACY_ENV_AUTH_TOKEN,
+    LEGACY_ENV_AUTHKEY,
+    LEGACY_ENV_HEALTH_BIND,
+    LEGACY_ENV_HEALTH_PORT,
+    LEGACY_ENV_SERVER_URL,
+    LEGACY_ENV_TASK_TIMEOUT,
+    LOG_FORMAT,
+    VALID_LOG_LEVELS,
+    VALID_MP_CONTEXTS,
+)
 
 # Retain the helper import even though every executable call site below now
 # routes through ``_resolve`` (which handles ``_FILE``-suffix indirection in
@@ -103,6 +129,8 @@ def _run_websocket(args: argparse.Namespace) -> None:
         tls_cert=args.tls_cert,
         tls_key=args.tls_key,
         tls_ca=args.tls_ca,
+        health_port=int(_resolve(None, ENV_HEALTH_PORT, LEGACY_ENV_HEALTH_PORT, str(DEFAULT_HEALTH_PORT))),
+        health_bind=_resolve(None, ENV_HEALTH_BIND, LEGACY_ENV_HEALTH_BIND, DEFAULT_HEALTH_BIND),
     )
     config.validate(legacy=False)
 
