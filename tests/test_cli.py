@@ -423,3 +423,42 @@ class TestCLIWebSocketMode:
             mock_path.extend(sys.path)
             main()
             assert "/opt/juniper-cascor/src" in mock_path
+
+    @pytest.mark.parametrize(
+        ("env", "expected_port", "expected_bind"),
+        [
+            pytest.param({}, 8210, "127.0.0.1", id="defaults"),
+            pytest.param({"JUNIPER_CASCOR_WORKER_HEALTH_PORT": "18211", "JUNIPER_CASCOR_WORKER_HEALTH_BIND": "0.0.0.0"}, 18211, "0.0.0.0", id="canonical"),
+            pytest.param({"CASCOR_WORKER_HEALTH_PORT": "18212", "CASCOR_WORKER_HEALTH_BIND": "::1"}, 18212, "::1", id="legacy"),
+            pytest.param({"JUNIPER_CASCOR_WORKER_HEALTH_PORT": "18213", "CASCOR_WORKER_HEALTH_PORT": "18214"}, 18213, "127.0.0.1", id="canonical-wins"),
+        ],
+    )
+    @patch("juniper_cascor_worker.cli.asyncio.run")
+    @patch("juniper_cascor_worker.cli.signal.signal")
+    @patch("juniper_cascor_worker.cli.argparse.ArgumentParser.parse_args")
+    def test_health_port_and_bind_from_env(self, mock_parse_args, mock_signal_fn, mock_asyncio_run, env, expected_port, expected_bind):
+        """The health server's port and bind come from the environment, as ``WorkerConfig.from_env`` reads them
+        (juniper-cascor-worker#251: the CLI dropped both, so a second worker on one host collided on 8210)."""
+        import warnings as _warnings
+
+        mock_args = MagicMock()
+        mock_args.legacy = False
+        mock_args.log_level = "INFO"
+        mock_args.cascor_path = None
+        mock_args.server_url = "ws://localhost:8200/ws/v1/workers"
+        mock_args.auth_token = None
+        mock_args.heartbeat_interval = 10.0
+        mock_args.task_timeout = 3600.0
+        mock_args.tls_cert = None
+        mock_args.tls_key = None
+        mock_args.tls_ca = None
+        mock_parse_args.return_value = mock_args
+
+        with patch.dict("os.environ", env, clear=True):
+            with patch("juniper_cascor_worker.worker.CascorWorkerAgent.__init__", return_value=None) as mock_init:
+                with _warnings.catch_warnings():
+                    _warnings.simplefilter("ignore", DeprecationWarning)
+                    main()
+
+                config_arg = mock_init.call_args[0][0]
+                assert (config_arg.health_port, config_arg.health_bind) == (expected_port, expected_bind)

@@ -118,6 +118,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The WebSocket worker honors `JUNIPER_CASCOR_WORKER_HEALTH_PORT` and `JUNIPER_CASCOR_WORKER_HEALTH_BIND`**
+  (#251). `cli.py`'s `_run_websocket` built its `WorkerConfig` without either, so the health server always took
+  `127.0.0.1:8210`: a second worker on one host or network namespace exited at startup with `address already in use`,
+  and a port set in the environment was ignored without an error. It now resolves both as `WorkerConfig.from_env`
+  does, legacy `CASCOR_WORKER_HEALTH_*` names and `_FILE` indirection included. One worker per container was
+  unaffected. `tests/test_cli.py` pins the defaults, the canonical and legacy names, and the canonical name winning.
 - **`requirements.lock` follows the torch the image ships: the lockfile bot resolves it, and the Lockfile Freshness
   gate checks it, at the Dockerfile's `ARG TORCH_VERSION`.** `lockfile-update.yml` regenerated the GPU lock with torch
   unpinned and `--upgrade`, so the lock took the CUDA stack of PyPI's newest torch, while `requirements-cpu.lock`, the
