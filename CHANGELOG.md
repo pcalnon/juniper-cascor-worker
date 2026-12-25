@@ -74,8 +74,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the level its host sets: in 0.1.0 a `CandidateUnit` printed four INFO lines per epoch whatever
   `CandidateUnit__log_level_name` or `Logger.set_level` said, at 2 to 10 ms a line. An installed copy now logs to
   `$XDG_STATE_HOME/juniper/juniper-cascor/logs` instead of inside the environment, and a log file it cannot write is
-  reported once on stderr. The worker still passes `CandidateUnit__log_level_name="INFO"`, so its candidates log at INFO
-  until that changes. `pyproject.toml`'s `>=0.1.0` floor is unchanged; no release.
+  reported once on stderr. With the next entry, the worker's candidates follow its own log level. `pyproject.toml`'s
+  `>=0.1.0` floor is unchanged; no release.
+
+- **A candidate logs at the worker's own level, not a hard-coded INFO** (juniper-cascor#814; requirements LR-36 and LR-86
+  in juniper-ml's `notes/JUNIPER_2026-12-24_JUNIPER-ECOSYSTEM_LOGGING-REQUIREMENTS.md`). `execute_training_task` passes
+  the effective level of its logger, which `--log-level` sets, as `CandidateUnit__log_level_name`, so
+  `--log-level WARNING` silences the four INFO lines a candidate prints per epoch. The default, INFO, behaves as before.
+  A level cascor's logger cannot name falls back to `CANDIDATE_UNIT_LOG_LEVEL` (INFO). It needs juniper-cascor-model
+  0.1.1, which the locks pin; under 0.1.0 the candidate ignores the level. Measured against the 0.1.1 wheel: a 20-epoch
+  candidate printed 84 INFO lines at INFO and none at WARNING. The legacy `--legacy` path runs cascor's own worker loop
+  and is unchanged.
 
 - **The run_tests engine pin admits juniper-ci-tools 0.11.x: `juniper-ci-tools>=0.10.0,<0.12.0`** (was `<0.11.0`), in
   the `[test]` extra, `util/run_tests.py`'s `ENGINE_REQUIREMENT`, `ci.yml`'s two later installs,

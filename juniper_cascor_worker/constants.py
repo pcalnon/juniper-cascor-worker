@@ -71,8 +71,11 @@ DEFAULT_RANDOM_VALUE_SCALE: Final[float] = 1.0
 DEFAULT_RANDOM_MAX_VALUE: Final[float] = 1.0
 DEFAULT_SEQUENCE_MAX_VALUE: Final[float] = 1.0
 
-# CandidateUnit log level (passed to CandidateUnit__log_level_name).
+# CandidateUnit log level (passed to CandidateUnit__log_level_name). A candidate logs at the
+# worker's own effective level (what --log-level set); this is the fallback when that level has
+# no name cascor's Logger knows.
 CANDIDATE_UNIT_LOG_LEVEL: Final[str] = "INFO"
+CANDIDATE_UNIT_LOG_LEVELS: Final[tuple[str, ...]] = ("TRACE", "VERBOSE", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL", "FATAL")
 
 # ---------------------------------------------------------------------------
 # WebSocket Connection
