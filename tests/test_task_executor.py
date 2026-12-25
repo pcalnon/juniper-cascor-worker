@@ -1,5 +1,6 @@
 """Tests for task_executor.execute_training_task."""
 
+import logging
 import sys
 from unittest.mock import MagicMock, patch
 
@@ -259,3 +260,23 @@ class TestActivationResolution:
         from juniper_cascor_worker.task_executor import _get_activation_function
 
         assert callable(_get_activation_function("NoSuchActivationXYZ"))
+
+
+@pytest.mark.unit
+class TestCandidateLogLevel:
+    @pytest.mark.parametrize(("worker_level", "expected"), [(logging.WARNING, "WARNING"), (logging.DEBUG, "DEBUG"), (15, "INFO")])
+    def test_candidate_logs_at_the_worker_level(self, worker_level, expected):
+        """The candidate gets the worker's effective level; a level cascor cannot name falls back to INFO."""
+        mock_cls, _inst = _make_mock_candidate_unit()
+        mock_module = MagicMock()
+        mock_module.CandidateUnit = mock_cls
+        worker_logger = logging.getLogger("juniper_cascor_worker.task_executor")
+        saved = worker_logger.level
+        worker_logger.setLevel(worker_level)
+        try:
+            with patch.dict(sys.modules, {"candidate_unit": MagicMock(), "candidate_unit.candidate_unit": mock_module}):
+                execute_training_task(_make_candidate_data(), _make_training_params(), _make_tensors())
+        finally:
+            worker_logger.setLevel(saved)
+
+        assert mock_cls.call_args.kwargs["CandidateUnit__log_level_name"] == expected
