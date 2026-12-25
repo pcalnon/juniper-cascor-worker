@@ -17,7 +17,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "juniper-cascor-worker"
-version = "0.6.1"
+version = "0.7.0"
 description = "Remote candidate training worker for the JuniperCascor neural network service"
 readme = "README.md"
 license = "MIT"
@@ -65,7 +65,7 @@ dependencies = [
     # shipped as a package so the worker no longer needs the cascor source tree on
     # sys.path via --cascor-path. Provides the top-level ``candidate_unit`` import.
     # Pulls torch/numpy (already direct deps) + PyYAML.
-    "juniper-cascor-model>=0.1.0",
+    "juniper-cascor-model>=0.1.1",
 ]
 
 [project.optional-dependencies]

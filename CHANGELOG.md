@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
 ### Added
 
 - **`util/run_tests.py` runs any subset of the tests locally, with the commands CI runs** (new, with
@@ -74,8 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the level its host sets: in 0.1.0 a `CandidateUnit` printed four INFO lines per epoch whatever
   `CandidateUnit__log_level_name` or `Logger.set_level` said, at 2 to 10 ms a line. An installed copy now logs to
   `$XDG_STATE_HOME/juniper/juniper-cascor/logs` instead of inside the environment, and a log file it cannot write is
-  reported once on stderr. With the next entry, the worker's candidates follow its own log level. `pyproject.toml`'s
-  `>=0.1.0` floor is unchanged; no release.
+  reported once on stderr. With the next entry, the worker's candidates follow its own log level. `pyproject.toml`'s floor
+  rises from `>=0.1.0` to `>=0.1.1` in 0.7.0, so `pip install -U juniper-cascor-worker` moves an environment off 0.1.0;
+  under 0.1.0 the next entry's fix does nothing.
 
 - **A candidate logs at the worker's own level, not a hard-coded INFO** (juniper-cascor#814; requirements LR-36 and LR-86
   in juniper-ml's `notes/JUNIPER_2026-12-24_JUNIPER-ECOSYSTEM_LOGGING-REQUIREMENTS.md`). `execute_training_task` passes
