@@ -33,7 +33,7 @@ RestartSec=5
 
 # Resource limits (training workloads — same as cascor)
 MemoryMax=4G
-CPUQuota=400%%
+CPUQuota=400%
 
 # Security hardening
 NoNewPrivileges=true
