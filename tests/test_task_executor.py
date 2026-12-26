@@ -280,3 +280,75 @@ class TestCandidateLogLevel:
             worker_logger.setLevel(saved)
 
         assert mock_cls.call_args.kwargs["CandidateUnit__log_level_name"] == expected
+
+
+def _unit_class(instance, *, takes_selection):
+    """A stand-in ``CandidateUnit`` class whose constructor does or does not take ``CandidateUnit__weight_selection``.
+
+    ``juniper-cascor-model`` 0.1.x has no such parameter; the worker reads the constructor's signature to tell.
+    Constructing it records the keyword arguments and returns ``instance``.
+    """
+    calls: list[dict] = []
+
+    if takes_selection:
+
+        class Unit:
+            def __new__(cls, **kwargs):
+                calls.append(kwargs)
+                return instance
+
+            def __init__(self, CandidateUnit__weight_selection="last", **kwargs):  # noqa: N803 - cascor's parameter name
+                pass
+
+    else:
+
+        class Unit:  # type: ignore[no-redef]
+            def __new__(cls, **kwargs):
+                calls.append(kwargs)
+                return instance
+
+            def __init__(self, **kwargs):
+                pass
+
+    return Unit, calls
+
+
+@pytest.mark.unit
+class TestCandidateWeightSelection:
+    """The worker applies the server's candidate_weight_selection and reports it (juniper-cascor design note 2026-12-24 §11.6)."""
+
+    @pytest.mark.parametrize(
+        "sent, takes_selection, passed, reported",
+        [
+            (None, True, "last", "last"),  # a server that sends no key predates the setting and expects the last weights
+            ("best", True, "best", "best"),
+            ("last", True, "last", "last"),
+            (None, False, None, "last"),  # an old juniper-cascor-model keeps the last weights and takes no setting
+            ("last", False, None, "last"),
+        ],
+    )
+    def test_the_rule_is_passed_to_the_unit_explicitly_and_reported(self, sent, takes_selection, passed, reported):
+        _, instance = _make_mock_candidate_unit()
+        unit_class, calls = _unit_class(instance, takes_selection=takes_selection)
+        params = _make_training_params() | ({} if sent is None else {"candidate_weight_selection": sent})
+
+        with patch("juniper_cascor_worker.task_executor._get_candidate_unit_class", return_value=unit_class):
+            result_dict, _ = execute_training_task(_make_candidate_data(), params, _make_tensors())
+
+        assert result_dict["success"] is True
+        assert calls[0].get("CandidateUnit__weight_selection") == passed
+        assert ("CandidateUnit__weight_selection" in calls[0]) is takes_selection
+        assert result_dict["candidate_weight_selection"] == reported
+
+    def test_a_rule_the_model_cannot_apply_fails_the_task_and_reports_none(self):
+        """Training by another rule would return weights the server did not ask for, so the task fails instead."""
+        _, instance = _make_mock_candidate_unit()
+        unit_class, calls = _unit_class(instance, takes_selection=False)
+
+        with patch("juniper_cascor_worker.task_executor._get_candidate_unit_class", return_value=unit_class):
+            result_dict, tensor_dict = execute_training_task(_make_candidate_data(), _make_training_params() | {"candidate_weight_selection": "best"}, _make_tensors())
+
+        assert result_dict["success"] is False
+        assert "candidate_weight_selection='best'" in result_dict["error_message"]
+        assert "candidate_weight_selection" not in result_dict
+        assert tensor_dict == {} and calls == []

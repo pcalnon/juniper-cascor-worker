@@ -58,7 +58,7 @@ class TestBuildCapabilities:
         mock_torch.cuda.is_available.return_value = False
         mock_torch.__version__ = "2.1.0"
 
-        with patch.dict("sys.modules", {"torch": mock_torch}), patch("juniper_cascor_worker.worker.os.cpu_count", return_value=8), patch("juniper_cascor_worker.worker.platform.python_version", return_value="3.12.0"), patch("juniper_cascor_worker.worker.platform.system", return_value="Linux"):
+        with patch.dict("sys.modules", {"torch": mock_torch}), patch("juniper_cascor_worker.worker._supported_weight_selections", return_value=["last", "best"]), patch("juniper_cascor_worker.worker.os.cpu_count", return_value=8), patch("juniper_cascor_worker.worker.platform.python_version", return_value="3.12.0"), patch("juniper_cascor_worker.worker.platform.system", return_value="Linux"):
             caps = CascorWorkerAgent._build_capabilities()
 
         assert caps["cpu_cores"] == 8
@@ -67,6 +67,14 @@ class TestBuildCapabilities:
         assert caps["os"] == "Linux"
         assert caps["gpu"] is False
         assert caps["gpu_name"] is None
+        assert caps["candidate_weight_selection"] == ["last", "best"]
+
+    def test_a_worker_without_a_candidate_unit_advertises_no_weight_selection(self):
+        """The server sends a pool remote only when every worker lists its rule, so a worker that cannot train lists none."""
+        from juniper_cascor_worker.worker import _supported_weight_selections
+
+        with patch("juniper_cascor_worker.task_executor._get_candidate_unit_class", side_effect=ImportError("no juniper-cascor-model")):
+            assert _supported_weight_selections() == []
 
 
 @pytest.mark.unit
@@ -164,8 +172,11 @@ class TestRegister:
 @pytest.mark.unit
 class TestHandleTaskAssign:
     @pytest.mark.asyncio
-    async def test_handle_task_assign(self):
-        """Mock connection receive for tensors, mock _execute_task, verify result message sent."""
+    @pytest.mark.parametrize("applied", [None, "best"], ids=["reports-no-rule", "reports-best"])
+    async def test_handle_task_assign(self, applied):
+        """Mock connection receive for tensors, mock _execute_task, verify result message sent.
+
+        The result reports the candidate_weight_selection the executor applied, and nothing when it applied none."""
         config = _make_ws_config()
         agent = CascorWorkerAgent(config)
 
@@ -201,6 +212,8 @@ class TestHandleTaskAssign:
             "best_corr_idx": 0,
             "error_message": None,
         }
+        if applied is not None:
+            mock_result_dict["candidate_weight_selection"] = applied
         mock_tensors = {"weights": test_weights}
 
         fake_time = MagicMock()
@@ -218,6 +231,7 @@ class TestHandleTaskAssign:
         assert result_msg["correlation"] == 0.9
         assert result_msg["success"] is True
         assert "weights" in result_msg["tensor_manifest"]
+        assert result_msg.get("candidate_weight_selection") == applied
 
         # Verify binary frame was sent for weights
         send_bytes_calls = mock_conn.send_bytes.call_args_list

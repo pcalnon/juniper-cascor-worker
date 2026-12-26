@@ -71,6 +71,17 @@ DEFAULT_RANDOM_VALUE_SCALE: Final[float] = 1.0
 DEFAULT_RANDOM_MAX_VALUE: Final[float] = 1.0
 DEFAULT_SEQUENCE_MAX_VALUE: Final[float] = 1.0
 
+# candidate_weight_selection (juniper-cascor's design note 2026-12-24 §11.6): which weights a trained candidate
+# keeps. One string names the training_params entry the server sends, the result field in which the worker
+# reports the rule it applied, and the registration capability listing the rules it honors.
+WEIGHT_SELECTION_KEY: Final[str] = "candidate_weight_selection"
+# A server that does not send the key predates the setting and expects the last weights, as a cascor snapshot
+# without the key restores them.
+DEFAULT_WEIGHT_SELECTION: Final[str] = "last"
+# The rules this worker honors when its juniper-cascor-model's CandidateUnit takes the setting; one that does not
+# (juniper-cascor-model 0.1.x) always keeps the last weights.
+WEIGHT_SELECTIONS: Final[tuple[str, ...]] = ("last", "best")
+
 # CandidateUnit log level (passed to CandidateUnit__log_level_name). A candidate logs at the
 # worker's own effective level (what --log-level set); this is the fallback when that level has
 # no name cascor's Logger knows.

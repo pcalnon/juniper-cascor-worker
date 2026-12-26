@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The worker applies juniper-cascor's `candidate_weight_selection` and says so** (juniper-cascor's design note
+  `notes/JUNIPER_2026-12-24_JUNIPER-CASCOR_CANDIDATE-OBJECTIVE-AND-OPTIMIZER-METAPARAMETERS-DESIGN.md` §11.6; the
+  Overtoad's ruling of 2026-12-26). Without it a server set to keep each candidate's best epoch could not use remote
+  workers.
+  - A `task_assign`'s `training_params` may carry `candidate_weight_selection`, `"best"` or `"last"`. **A task
+    without it is trained as `"last"`**, the behavior a server that does not send it expects. The value is passed to
+    `CandidateUnit` explicitly, so the installed juniper-cascor-model's own default never decides it.
+  - The `task_result` reports the value applied. A value the installed juniper-cascor-model cannot apply (0.1.x has
+    no such argument, so it applies only `"last"`) fails the task with an error and reports none, and the server
+    retrains the candidate locally.
+  - `register` capabilities gain `candidate_weight_selection`, the values this worker applies. juniper-cascor sends a
+    pool to remote workers only when every registered worker lists the pool's value.
+  - `"best"` needs juniper-cascor-model 0.2.0 (unreleased); with 0.1.1 the worker advertises and applies `"last"`
+    only, with results bit-identical to 0.7.0's.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added
