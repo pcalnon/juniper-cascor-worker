@@ -22,12 +22,13 @@ CW-08 (Phase 4E):
     in ``sys.modules`` so subsequent calls are essentially free.
 """
 
+import inspect
 import logging
 from typing import Any
 
 import numpy as np
 
-from juniper_cascor_worker.constants import CANDIDATE_UNIT_LOG_LEVEL, CANDIDATE_UNIT_LOG_LEVELS, DEFAULT_ACTIVATION, DEFAULT_CORRELATION, DEFAULT_DENOMINATOR, DEFAULT_DISPLAY_FREQUENCY, DEFAULT_LEARNING_RATE, DEFAULT_NUMERATOR, DEFAULT_RANDOM_MAX_VALUE, DEFAULT_RANDOM_VALUE_SCALE, DEFAULT_SEQUENCE_MAX_VALUE, DEFAULT_TRAINING_EPOCHS, NO_BEST_CORR_IDX, NO_EPOCHS_COMPLETED
+from juniper_cascor_worker.constants import CANDIDATE_UNIT_LOG_LEVEL, CANDIDATE_UNIT_LOG_LEVELS, DEFAULT_ACTIVATION, DEFAULT_CORRELATION, DEFAULT_DENOMINATOR, DEFAULT_DISPLAY_FREQUENCY, DEFAULT_LEARNING_RATE, DEFAULT_NUMERATOR, DEFAULT_RANDOM_MAX_VALUE, DEFAULT_RANDOM_VALUE_SCALE, DEFAULT_SEQUENCE_MAX_VALUE, DEFAULT_TRAINING_EPOCHS, DEFAULT_WEIGHT_SELECTION, NO_BEST_CORR_IDX, NO_EPOCHS_COMPLETED, WEIGHT_SELECTION_KEY, WEIGHT_SELECTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,17 @@ def _get_candidate_unit_class() -> Any:
     return CandidateUnit
 
 
+def supported_weight_selections(candidate_unit_class: Any) -> tuple[str, ...]:
+    """The candidate_weight_selection values a ``CandidateUnit`` class applies.
+
+    Both, when its constructor takes ``CandidateUnit__weight_selection``; otherwise only ``"last"``, since a
+    juniper-cascor-model that predates the setting keeps every candidate's last weights.
+    """
+    if "CandidateUnit__weight_selection" in inspect.signature(candidate_unit_class.__init__).parameters:
+        return WEIGHT_SELECTIONS
+    return (DEFAULT_WEIGHT_SELECTION,)
+
+
 def execute_training_task(
     candidate_data: dict[str, Any],
     training_params: dict[str, Any],
@@ -62,7 +74,7 @@ def execute_training_task(
             Keys: input_size, activation_name, random_value_scale,
             candidate_uuid, candidate_seed, random_max_value, sequence_max_value.
         training_params: Training hyperparameters.
-            Keys: epochs, learning_rate, display_frequency.
+            Keys: epochs, learning_rate, display_frequency, candidate_weight_selection (absent means "last").
         tensors: Training data tensors (numpy float32).
             Keys: candidate_input, y, residual_error.
 
@@ -87,6 +99,15 @@ def execute_training_task(
         candidate_log_level = CANDIDATE_UNIT_LOG_LEVEL
 
     try:
+        # Which weights the candidate keeps. A rule this worker's juniper-cascor-model cannot apply fails the task
+        # rather than training by another rule; the failure reports no rule, and the server retrains it.
+        weight_selection = training_params.get(WEIGHT_SELECTION_KEY, DEFAULT_WEIGHT_SELECTION)
+        supported = supported_weight_selections(CandidateUnit)
+        if weight_selection not in supported:
+            raise ValueError(f"{WEIGHT_SELECTION_KEY}={weight_selection!r} is not one this worker applies (it applies {list(supported)}; upgrade juniper-cascor-model)")
+        # Passed explicitly, so the rule never depends on the installed CandidateUnit's own default.
+        selection_kwargs = {"CandidateUnit__weight_selection": weight_selection} if supported == WEIGHT_SELECTIONS else {}
+
         # Resolve activation function
         activation_fn = _get_activation_function(candidate_data.get("activation_name", DEFAULT_ACTIVATION))
 
@@ -108,6 +129,7 @@ def execute_training_task(
             CandidateUnit__uuid=candidate_uuid,
             CandidateUnit__candidate_index=candidate_index,
             CandidateUnit__log_level_name=candidate_log_level,
+            **selection_kwargs,
         )
 
         # Convert numpy tensors to torch
@@ -145,6 +167,7 @@ def execute_training_task(
             "denominator": float(training_result.denominator) if hasattr(training_result, "denominator") and training_result.denominator is not None else DEFAULT_DENOMINATOR,
             "best_corr_idx": int(training_result.best_corr_idx) if hasattr(training_result, "best_corr_idx") and training_result.best_corr_idx is not None else NO_BEST_CORR_IDX,
             "error_message": None,
+            WEIGHT_SELECTION_KEY: weight_selection,
         }
 
         # Extract tensors — convert torch to numpy

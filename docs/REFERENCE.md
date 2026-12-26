@@ -368,6 +368,7 @@ juniper-cascor (Server)               juniper-cascor-worker (Remote)
 - **Control messages**: JSON (type, worker_id, task_id, status, capabilities)
 - **Tensor data**: Binary frames — `struct`-encoded shape, dtype, then raw numpy data
 - **Message types**: `task_assign`, `heartbeat`, `result_ack`, `registration`
+- **`candidate_weight_selection`** (juniper-cascor's design note 2026-12-24 §11.6): `register` capabilities list the values the installed juniper-cascor-model applies (`["last", "best"]` when its `CandidateUnit` takes `CandidateUnit__weight_selection`, `["last"]` when it does not, `[]` when it does not import). A `task_assign`'s `training_params` may carry the value; absent means `"last"`. The worker passes it to `CandidateUnit` explicitly, fails a task whose value its model cannot apply, and reports the value it applied in the `task_result` (a failed task reports none). cascor sends a pool to remote workers only when every registered worker lists the pool's value, and drops a result that reports another.
 
 ### Module Dependency Graph
 
