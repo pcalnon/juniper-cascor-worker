@@ -26,6 +26,12 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=%h/Development/python/Juniper/juniper-cascor-worker
+# Candidates log through juniper-cascor-model, whose installed default is
+# ~/.local/state/juniper/juniper-cascor/logs: outside ReadWritePaths, so read-only wherever
+# the manager enforces ProtectHome=read-only below, and every candidate file record would
+# fall back to the console. Send them to the logs/ directory ReadWritePaths grants, beside
+# the worker's own. A JUNIPER_CASCOR_LOG_DIR in .env overrides this.
+Environment=JUNIPER_CASCOR_LOG_DIR=%h/Development/python/Juniper/juniper-cascor-worker/logs
 EnvironmentFile=-%h/Development/python/Juniper/juniper-cascor-worker/.env
 ExecStart=/opt/miniforge3/envs/JuniperCascor1/bin/juniper-cascor-worker
 Restart=on-failure
