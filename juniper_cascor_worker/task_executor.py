@@ -28,7 +28,7 @@ from typing import Any
 
 import numpy as np
 
-from juniper_cascor_worker.constants import CANDIDATE_UNIT_LOG_LEVEL, CANDIDATE_UNIT_LOG_LEVELS, DEFAULT_ACTIVATION, DEFAULT_CORRELATION, DEFAULT_DENOMINATOR, DEFAULT_DISPLAY_FREQUENCY, DEFAULT_LEARNING_RATE, DEFAULT_NUMERATOR, DEFAULT_RANDOM_MAX_VALUE, DEFAULT_RANDOM_VALUE_SCALE, DEFAULT_SEQUENCE_MAX_VALUE, DEFAULT_TRAINING_EPOCHS, DEFAULT_WEIGHT_SELECTION, NO_BEST_CORR_IDX, NO_EPOCHS_COMPLETED, WEIGHT_SELECTION_KEY, WEIGHT_SELECTIONS
+from juniper_cascor_worker.constants import CANDIDATE_CONTROLS, CANDIDATE_UNIT_LOG_LEVEL, CANDIDATE_UNIT_LOG_LEVELS, DEFAULT_ACTIVATION, DEFAULT_CORRELATION, DEFAULT_DENOMINATOR, DEFAULT_DISPLAY_FREQUENCY, DEFAULT_LEARNING_RATE, DEFAULT_NUMERATOR, DEFAULT_RANDOM_MAX_VALUE, DEFAULT_RANDOM_VALUE_SCALE, DEFAULT_SEQUENCE_MAX_VALUE, DEFAULT_TRAINING_EPOCHS, DEFAULT_WEIGHT_SELECTION, NO_BEST_CORR_IDX, NO_EPOCHS_COMPLETED, WEIGHT_SELECTION_KEY, WEIGHT_SELECTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,15 @@ def supported_weight_selections(candidate_unit_class: Any) -> tuple[str, ...]:
     return (DEFAULT_WEIGHT_SELECTION,)
 
 
+def supported_candidate_controls(candidate_unit_class: Any) -> tuple[str, ...]:
+    """The candidate control keys (``candidate_patience``, ``candidate_convergence_threshold``) a ``CandidateUnit`` class applies.
+
+    A key is applied when the constructor takes its argument; every juniper-cascor-model this worker accepts takes both.
+    """
+    parameters = inspect.signature(candidate_unit_class.__init__).parameters
+    return tuple(key for key, argument in CANDIDATE_CONTROLS.items() if argument in parameters)
+
+
 def execute_training_task(
     candidate_data: dict[str, Any],
     training_params: dict[str, Any],
@@ -74,7 +83,8 @@ def execute_training_task(
             Keys: input_size, activation_name, random_value_scale,
             candidate_uuid, candidate_seed, random_max_value, sequence_max_value.
         training_params: Training hyperparameters.
-            Keys: epochs, learning_rate, display_frequency, candidate_weight_selection (absent means "last").
+            Keys: epochs, learning_rate, display_frequency, candidate_weight_selection (absent means "last"),
+            candidate_patience and candidate_convergence_threshold (absent means the unit's defaults).
         tensors: Training data tensors (numpy float32).
             Keys: candidate_input, y, residual_error.
 
@@ -107,6 +117,13 @@ def execute_training_task(
             raise ValueError(f"{WEIGHT_SELECTION_KEY}={weight_selection!r} is not one this worker applies (it applies {list(supported)}; upgrade juniper-cascor-model)")
         # Passed explicitly, so the rule never depends on the installed CandidateUnit's own default.
         selection_kwargs = {"CandidateUnit__weight_selection": weight_selection} if supported == WEIGHT_SELECTIONS else {}
+        # The candidate's early-stopping controls, under the same rule: one this worker cannot apply fails the task. A key
+        # the server did not send is left to the unit's own default, the value such a server expects.
+        controls = {key: training_params[key] for key in CANDIDATE_CONTROLS if key in training_params}
+        unsupported_controls = sorted(set(controls) - set(supported_candidate_controls(CandidateUnit)))
+        if unsupported_controls:
+            raise ValueError(f"{unsupported_controls} are not candidate controls this worker applies (upgrade juniper-cascor-model)")
+        controls_kwargs = {CANDIDATE_CONTROLS[key]: value for key, value in controls.items()}
 
         # Resolve activation function
         activation_fn = _get_activation_function(candidate_data.get("activation_name", DEFAULT_ACTIVATION))
@@ -130,6 +147,7 @@ def execute_training_task(
             CandidateUnit__candidate_index=candidate_index,
             CandidateUnit__log_level_name=candidate_log_level,
             **selection_kwargs,
+            **controls_kwargs,
         )
 
         # Convert numpy tensors to torch
@@ -168,6 +186,7 @@ def execute_training_task(
             "best_corr_idx": int(training_result.best_corr_idx) if hasattr(training_result, "best_corr_idx") and training_result.best_corr_idx is not None else NO_BEST_CORR_IDX,
             "error_message": None,
             WEIGHT_SELECTION_KEY: weight_selection,
+            **controls,
         }
 
         # Extract tensors — convert torch to numpy

@@ -82,6 +82,16 @@ DEFAULT_WEIGHT_SELECTION: Final[str] = "last"
 # (juniper-cascor-model 0.1.x) always keeps the last weights.
 WEIGHT_SELECTIONS: Final[tuple[str, ...]] = ("last", "best")
 
+# The candidate early-stopping controls (juniper-cascor's design note 2026-12-24 §11.7): each training_params entry the
+# server sends, mapped to the CandidateUnit argument that applies it. A worker reports each value it applied under the
+# same key, and lists the keys it applies in the registration capability CANDIDATE_CONTROLS_KEY. A server that sends
+# none predates them; the unit then applies its own defaults, which is what such a server expects.
+CANDIDATE_CONTROLS: Final[dict[str, str]] = {
+    "candidate_patience": "CandidateUnit__patience",
+    "candidate_convergence_threshold": "CandidateUnit__convergence_threshold",
+}
+CANDIDATE_CONTROLS_KEY: Final[str] = "candidate_controls"
+
 # CandidateUnit log level (passed to CandidateUnit__log_level_name). A candidate logs at the
 # worker's own effective level (what --log-level set); this is the fallback when that level has
 # no name cascor's Logger knows.

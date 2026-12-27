@@ -352,3 +352,83 @@ class TestCandidateWeightSelection:
         assert "candidate_weight_selection='best'" in result_dict["error_message"]
         assert "candidate_weight_selection" not in result_dict
         assert tensor_dict == {} and calls == []
+
+
+def _controls_unit_class(instance, *, takes_controls):
+    """A stand-in ``CandidateUnit`` class whose constructor does or does not take the two candidate control arguments.
+
+    Constructing it records the keyword arguments and returns ``instance``.
+    """
+    calls: list[dict] = []
+
+    if takes_controls:
+
+        class Unit:
+            def __new__(cls, **kwargs):
+                calls.append(kwargs)
+                return instance
+
+            def __init__(self, CandidateUnit__patience=50, CandidateUnit__convergence_threshold=0.001, **kwargs):  # noqa: N803 - cascor's parameter names
+                pass
+
+    else:
+
+        class Unit:  # type: ignore[no-redef]
+            def __new__(cls, **kwargs):
+                calls.append(kwargs)
+                return instance
+
+            def __init__(self, **kwargs):
+                pass
+
+    return Unit, calls
+
+
+@pytest.mark.unit
+class TestCandidateControls:
+    """The worker applies the server's candidate_patience and candidate_convergence_threshold and reports them (juniper-cascor design note 2026-12-24 §11.7)."""
+
+    def test_sent_controls_are_passed_to_the_unit_and_reported(self):
+        _, instance = _make_mock_candidate_unit()
+        unit_class, calls = _controls_unit_class(instance, takes_controls=True)
+        params = _make_training_params() | {"candidate_patience": 7, "candidate_convergence_threshold": 0.25}
+
+        with patch("juniper_cascor_worker.task_executor._get_candidate_unit_class", return_value=unit_class):
+            result_dict, _ = execute_training_task(_make_candidate_data(), params, _make_tensors())
+
+        assert result_dict["success"] is True
+        assert calls[0]["CandidateUnit__patience"] == 7
+        assert calls[0]["CandidateUnit__convergence_threshold"] == 0.25
+        assert (result_dict["candidate_patience"], result_dict["candidate_convergence_threshold"]) == (7, 0.25)
+
+    def test_controls_not_sent_are_left_to_the_unit_and_not_reported(self):
+        """A server that predates the controls expects the unit's defaults, which the server reads from a result that reports none."""
+        _, instance = _make_mock_candidate_unit()
+        unit_class, calls = _controls_unit_class(instance, takes_controls=True)
+
+        with patch("juniper_cascor_worker.task_executor._get_candidate_unit_class", return_value=unit_class):
+            result_dict, _ = execute_training_task(_make_candidate_data(), _make_training_params(), _make_tensors())
+
+        assert result_dict["success"] is True
+        assert "CandidateUnit__patience" not in calls[0] and "CandidateUnit__convergence_threshold" not in calls[0]
+        assert "candidate_patience" not in result_dict and "candidate_convergence_threshold" not in result_dict
+
+    def test_controls_the_model_cannot_apply_fail_the_task(self):
+        """Training with the unit's defaults would ignore what the server asked for, so the task fails and the server retrains it."""
+        _, instance = _make_mock_candidate_unit()
+        unit_class, calls = _controls_unit_class(instance, takes_controls=False)
+
+        with patch("juniper_cascor_worker.task_executor._get_candidate_unit_class", return_value=unit_class):
+            result_dict, tensor_dict = execute_training_task(_make_candidate_data(), _make_training_params() | {"candidate_patience": 7}, _make_tensors())
+
+        assert result_dict["success"] is False
+        assert "candidate_patience" in result_dict["error_message"]
+        assert "candidate_patience" not in result_dict
+        assert tensor_dict == {} and calls == []
+
+    @pytest.mark.parametrize("takes_controls, advertised", [(True, ("candidate_patience", "candidate_convergence_threshold")), (False, ())])
+    def test_the_keys_a_unit_applies_are_read_from_its_constructor(self, takes_controls, advertised):
+        from juniper_cascor_worker.task_executor import supported_candidate_controls
+
+        unit_class, _ = _controls_unit_class(MagicMock(), takes_controls=takes_controls)
+        assert supported_candidate_controls(unit_class) == advertised
