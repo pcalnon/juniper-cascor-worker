@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
 ### Added
 
 - **The worker applies juniper-cascor's `candidate_weight_selection` and says so** (juniper-cascor's design note
@@ -21,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     retrains the candidate locally.
   - `register` capabilities gain `candidate_weight_selection`, the values this worker applies. juniper-cascor sends a
     pool to remote workers only when every registered worker lists the pool's value.
-  - `"best"` needs juniper-cascor-model 0.2.0 (unreleased); with 0.1.1 the worker advertises and applies `"last"`
+  - `"best"` needs juniper-cascor-model 0.2.0 (PyPI 2026-12-27); with 0.1.1 the worker advertises and applies `"last"`
     only, with results bit-identical to 0.7.0's.
 - **The worker applies juniper-cascor's candidate patience and convergence threshold** (the same design note, §11.7).
   Until now a remote candidate always trained with juniper-cascor-model's defaults, whatever the server's network
@@ -33,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     not take fails the task, and the server retrains the candidate locally.
   - `register` capabilities gain `candidate_controls`, the keys this worker applies (both, with every
     juniper-cascor-model it accepts; none when no `CandidateUnit` imports).
+
+### Changed
+
+- **Both locks pin juniper-cascor-model 0.2.0**, was 0.1.1, so the worker image applies `"best"` as well as
+  `"last"`. 0.2.0's `requires_dist` equals 0.1.1's, so no other pin moves. `pyproject.toml`'s `>=0.1.1` floor is
+  unchanged: a worker on 0.1.1 advertises `"last"` only, and juniper-cascor sends it no `"best"` pool.
 
 ## [0.7.0] - 2026-12-25
 
