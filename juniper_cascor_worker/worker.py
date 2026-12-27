@@ -36,7 +36,28 @@ if TYPE_CHECKING:
 import numpy as np
 
 from juniper_cascor_worker.config import WorkerConfig
-from juniper_cascor_worker.constants import BINARY_FRAME_DTYPE_ENCODING, BINARY_FRAME_HEADER_LENGTH_BYTES, BINARY_FRAME_HEADER_LENGTH_FORMAT, DEFAULT_CORRELATION, DEFAULT_DENOMINATOR, DEFAULT_NUMERATOR, MAX_JSON_ERROR_PREVIEW_LENGTH, MSG_TYPE_CONNECTION_ESTABLISHED, MSG_TYPE_ERROR, MSG_TYPE_HEARTBEAT, MSG_TYPE_REGISTER, MSG_TYPE_REGISTRATION_ACK, MSG_TYPE_RESULT_ACK, MSG_TYPE_TASK_ASSIGN, MSG_TYPE_TASK_RESULT, NO_BEST_CORR_IDX, NO_EPOCHS_COMPLETED, WEIGHT_SELECTION_KEY
+from juniper_cascor_worker.constants import (
+    BINARY_FRAME_DTYPE_ENCODING,
+    BINARY_FRAME_HEADER_LENGTH_BYTES,
+    BINARY_FRAME_HEADER_LENGTH_FORMAT,
+    CANDIDATE_CONTROLS,
+    CANDIDATE_CONTROLS_KEY,
+    DEFAULT_CORRELATION,
+    DEFAULT_DENOMINATOR,
+    DEFAULT_NUMERATOR,
+    MAX_JSON_ERROR_PREVIEW_LENGTH,
+    MSG_TYPE_CONNECTION_ESTABLISHED,
+    MSG_TYPE_ERROR,
+    MSG_TYPE_HEARTBEAT,
+    MSG_TYPE_REGISTER,
+    MSG_TYPE_REGISTRATION_ACK,
+    MSG_TYPE_RESULT_ACK,
+    MSG_TYPE_TASK_ASSIGN,
+    MSG_TYPE_TASK_RESULT,
+    NO_BEST_CORR_IDX,
+    NO_EPOCHS_COMPLETED,
+    WEIGHT_SELECTION_KEY,
+)
 from juniper_cascor_worker.exceptions import WorkerConnectionError, WorkerError
 
 logger = logging.getLogger(__name__)
@@ -463,6 +484,8 @@ class CascorWorkerAgent:
         # The rule the candidate's weights were kept by. A failed task applied none and reports none.
         if WEIGHT_SELECTION_KEY in result_dict:
             result_msg[WEIGHT_SELECTION_KEY] = result_dict[WEIGHT_SELECTION_KEY]
+        # The candidate controls the unit was built with, each under its training_params key; one not reported was the unit's default.
+        result_msg.update({key: result_dict[key] for key in CANDIDATE_CONTROLS if key in result_dict})
         await self._connection.send_json(result_msg)
 
         # Send binary tensor frames
@@ -495,6 +518,7 @@ class CascorWorkerAgent:
             "numpy_version": np.__version__,
             "os": platform.system(),
             WEIGHT_SELECTION_KEY: _supported_weight_selections(),
+            CANDIDATE_CONTROLS_KEY: _supported_candidate_controls(),
         }
 
 
@@ -514,6 +538,20 @@ def _supported_weight_selections() -> list[str]:
         return list(supported_weight_selections(_get_candidate_unit_class()))
     except ImportError as exc:
         logger.warning("Advertising no candidate_weight_selection: %s", exc)
+        return []
+
+
+def _supported_candidate_controls() -> list[str]:
+    """The candidate control keys the installed juniper-cascor-model applies; none when it is missing.
+
+    The server sends a pool with non-default controls to remote workers only when every registered worker lists both here.
+    """
+    from juniper_cascor_worker.task_executor import _get_candidate_unit_class, supported_candidate_controls
+
+    try:
+        return list(supported_candidate_controls(_get_candidate_unit_class()))
+    except ImportError as exc:
+        logger.warning("Advertising no candidate controls: %s", exc)
         return []
 
 

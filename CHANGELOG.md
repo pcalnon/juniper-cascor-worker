@@ -23,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     pool to remote workers only when every registered worker lists the pool's value.
   - `"best"` needs juniper-cascor-model 0.2.0 (unreleased); with 0.1.1 the worker advertises and applies `"last"`
     only, with results bit-identical to 0.7.0's.
+- **The worker applies juniper-cascor's candidate patience and convergence threshold** (the same design note, §11.7).
+  Until now a remote candidate always trained with juniper-cascor-model's defaults, whatever the server's network
+  was set to.
+  - A `task_assign`'s `training_params` may carry `candidate_patience` and `candidate_convergence_threshold`; each
+    is passed to `CandidateUnit` as `CandidateUnit__patience` / `CandidateUnit__convergence_threshold`. **A task
+    without them is trained with the unit's defaults**, which a server that does not send them expects.
+  - The `task_result` reports each value applied, under the same key. A control the installed `CandidateUnit` does
+    not take fails the task, and the server retrains the candidate locally.
+  - `register` capabilities gain `candidate_controls`, the keys this worker applies (both, with every
+    juniper-cascor-model it accepts; none when no `CandidateUnit` imports).
 
 ## [0.7.0] - 2026-12-25
 
