@@ -270,11 +270,11 @@ Details: [`docs/DEVELOPER_CHEATSHEET.md` § Publishing and Recovery](docs/DEVELO
 
 ### Sequence Safety (Required) — `sequence-safety.yml` + `main-verify.yml`
 
-Two workflows fanned out from the juniper-ml sequence-safety rollout (Wave-2). Both consume the AST symbol-loss and docs deletion-magnitude screens from the published `juniper-ci-tools>=0.9.0,<0.10.0` package (console scripts `juniper-symbol-loss-check` and `juniper-docs-additions-check`) — the single source of truth, no inline copy.
+Two workflows fanned out from the juniper-ml sequence-safety rollout (Wave-2). Both consume the AST symbol-loss and docs deletion-magnitude screens from the published `juniper-ci-tools>=0.11.1,<0.12.0` package (console scripts `juniper-symbol-loss-check` and `juniper-docs-additions-check`) — the single source of truth, no inline copy.
 
 | Workflow | Trigger | Role |
 |----------|---------|------|
-| `sequence-safety.yml` | `pull_request` (main/develop) | Per-PR **required** check `Sequence Safety`: screens base..HEAD and uploads the `sequence-safety-report` artifact. The Overtoad labels `allow-symbol-loss` / `docs-rewrite` demote a FAIL to WARN-only (`--advisory`, exit 0), which greens the check for that PR; the `Allow-Symbol-Loss:` / `Allow-Docs-Rewrite:` commit trailers are the primary waivers. |
+| `sequence-safety.yml` | `pull_request` (main/develop) | Per-PR **required** check `Sequence Safety`: screens base..HEAD and uploads the `sequence-safety-report` artifact. The Overtoad labels `allow-symbol-loss` / `docs-rewrite` demote a FAIL to WARN-only (`--advisory`, exit 0 unless a test is lost), which greens that PR's check; the `Allow-Symbol-Loss:` / `Allow-Docs-Rewrite:` commit trailers are the main waivers. |
 | `main-verify.yml` | `push` (main) + dispatch | Post-merge, bypass-proof net: per-SHA and no-cancel so every merge is screened, catch-up base sweeps `[skip ci]` windows, and a failure upserts one stable-title tracking issue per red streak. Screens-only — the regression battery is deferred. |
 
 Symbol scope is `juniper_cascor_worker/**/*.py` + `tests/**/*.py` (the worker's Python surface); the docs screen uses the universal default (`AGENTS.md` + `docs/**/*.md` + `notes/**/*.md`).
