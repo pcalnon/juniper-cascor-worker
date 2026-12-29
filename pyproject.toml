@@ -17,7 +17,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "juniper-cascor-worker"
-version = "0.8.0"
+version = "0.9.0"
 description = "Remote candidate training worker for the JuniperCascor neural network service"
 readme = "README.md"
 license = "MIT"
@@ -64,8 +64,10 @@ dependencies = [
     # (CandidateUnit + activation registry + utils + logging) the worker executes,
     # shipped as a package so the worker no longer needs the cascor source tree on
     # sys.path via --cascor-path. Provides the top-level ``candidate_unit`` import.
-    # Pulls torch/numpy (already direct deps) + PyYAML.
-    "juniper-cascor-model>=0.1.1",
+    # Pulls torch/numpy (already direct deps) + PyYAML, and from 0.3.0 juniper-logging (stdlib-only).
+    # Floor 0.3.0 (juniper-ml logging plan, phase 2): the candidate logs through juniper-logging's
+    # table, one logger per unit, so the level the worker passes is the level that unit logs at.
+    "juniper-cascor-model>=0.3.0",
 ]
 
 [project.optional-dependencies]
