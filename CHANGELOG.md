@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-29
+
+### Changed
+
+- **The worker floors juniper-cascor-model 0.3.0**, was 0.1.1, and both locks pin it, was 0.2.0. 0.3.0 is phase 2 of
+  juniper-ml's logging plan (`notes/JUNIPER_2026-12-26_JUNIPER-ECOSYSTEM_LOGGING-IMPLEMENTATION-PLAN.md`): the
+  candidate logs through juniper-logging's level table, and each `CandidateUnit` binds its own logger, so the level
+  the worker passes as `CandidateUnit__log_level_name` is the level that unit logs at and no longer moves the class
+  level. Its four per-epoch records are DEBUG, every text record carries an ISO 8601 UTC timestamp with milliseconds,
+  and an installed copy writes its log file under `$XDG_STATE_HOME` (or stdout only under systemd, Kubernetes or a
+  container).
+- **New transitive dependency: juniper-logging 0.1.1** (stdlib-only, through juniper-cascor-model). Both locks pin
+  it; no other pin moves.
+- The floor also means every worker applies `"best"` as well as `"last"` (0.8.0 with model 0.1.1 applied `"last"`
+  only).
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
