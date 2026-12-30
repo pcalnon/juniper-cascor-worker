@@ -65,6 +65,7 @@ cascor_snapshot_*.h5
 
 # Node artifact files
 node_modules/
+build/
 dist/
 
 # Jupyter dirs
