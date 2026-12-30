@@ -32,6 +32,12 @@ WorkingDirectory=%h/Development/python/Juniper/juniper-cascor-worker
 # fall back to the console. Send them to the logs/ directory ReadWritePaths grants, beside
 # the worker's own. A JUNIPER_CASCOR_LOG_DIR in .env overrides this.
 Environment=JUNIPER_CASCOR_LOG_DIR=%h/Development/python/Juniper/juniper-cascor-worker/logs
+# Records go to stdout, which the journal keeps; no log file is opened. The directory is used only
+# if .env sets JUNIPER_CASCOR_WORKER_LOG_MODE=custom: the default, ~/.local/state, is read-only here.
+# The second mode is for the candidates, which log through juniper-cascor-model.
+Environment=JUNIPER_CASCOR_WORKER_LOG_MODE=12factor
+Environment=JUNIPER_CASCOR_LOG_MODE=12factor
+Environment=JUNIPER_CASCOR_WORKER_LOG_DIR=%h/Development/python/Juniper/juniper-cascor-worker/logs
 EnvironmentFile=-%h/Development/python/Juniper/juniper-cascor-worker/.env
 ExecStart=/opt/miniforge3/envs/JuniperCascor1/bin/juniper-cascor-worker
 Restart=on-failure
@@ -45,7 +51,7 @@ CPUQuota=400%
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=%h/Development/python/Juniper/juniper-cascor-worker/logs
+ReadWritePaths=-%h/Development/python/Juniper/juniper-cascor-worker/logs
 PrivateTmp=true
 ProtectControlGroups=true
 ProtectKernelModules=true

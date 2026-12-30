@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`scripts/juniper-cascor-worker@.service`, a systemd system unit** (PR 4.3 of juniper-ml's
+  `notes/JUNIPER_2026-12-26_JUNIPER-ECOSYSTEM_LOGGING-IMPLEMENTATION-PLAN.md`; LR-04, LR-C4). It appends stdout and stderr
+  to `/var/log/juniper/juniper-cascor-worker.log`; the instance is the account it runs as. Create `/var/log/juniper` first, as its header
+  shows: systemd opens the file before it creates `LogsDirectory`. `test_systemd_units.py` checks both units with
+  `systemd-analyze verify`.
+
+### Changed
+
+- **`scripts/juniper-cascor-worker.service` names its log mode, `JUNIPER_CASCOR_WORKER_LOG_MODE=12factor`**, so its records go to the journal whatever
+  juniper-logging would pick. It also sets `JUNIPER_CASCOR_WORKER_LOG_DIR` to the checkout's `logs/`, which its sandbox can write, for
+  a `.env` that asks for `custom`, and starts when `logs/` does not exist. Copy the unit again to get this.
+  - `JUNIPER_CASCOR_LOG_MODE=12factor` is set too, because the candidates log through juniper-cascor-model, which reads
+    that name.
+
 ## [0.10.0] - 2026-12-30
 
 ### Changed
