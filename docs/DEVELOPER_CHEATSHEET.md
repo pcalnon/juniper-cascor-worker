@@ -356,7 +356,7 @@ For GitHub Actions PRs, verify that only the intended `uses:` SHA and version co
 | Symptom | Likely Cause | Fix |
 |---------|--------------|-----|
 | Action version comment disagrees with the SHA | Manual edit or incomplete Dependabot update | Reconcile the `uses:` SHA with the upstream release tag before merging |
-| `docs` job fails on an internal link | Renamed or moved markdown target | Install `juniper-doc-tools>=0.1.0,<0.2.0` and run `juniper-check-doc-links` with the same `--exclude` list and `--cross-repo skip` as the `docs` job in `ci.yml` |
+| `docs` job fails on an internal link | Renamed or moved markdown target | Install `juniper-doc-tools>=0.1.0,<0.3.0` and run `juniper-check-doc-links` with the same `--exclude` list and `--cross-repo skip` as the `docs` job in `ci.yml` |
 | `unit-tests` fails in `juniper-coverage-gap-map --enforce` | A source file dropped below 90% statement coverage or a packaged sub-module dropped below 95% pooled coverage | Run `make coverage` with `juniper-ci-tools` installed, inspect the reported file/module gaps, and add focused tests for uncovered branches |
 | Linux torch install differs from macOS | Linux CI uses the CPU-only PyTorch index; macOS uses PyPI | Keep OS-specific torch installation branches in `ci.yml` |
 | `security` fails on `pip-audit` after a runner image change | Newly reported dependency or runner-provided package vulnerability | Check the generated requirements file and only add ignores for documented no-fix cases |
