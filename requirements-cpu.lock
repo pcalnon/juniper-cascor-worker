@@ -46,11 +46,11 @@
 #
 # Companion lock with the full NVIDIA stack: ``requirements.lock`` (preserved as the
 # legacy default for dev/laptop GPU installs).
-annotated-types==0.8.0
+annotated-types==0.9.0
     # via
     #   -c requirements.lock
     #   pydantic
-filelock==4.3.2
+filelock==4.7.0
     # via
     #   -c requirements.lock
     #   torch
@@ -70,14 +70,15 @@ juniper-cascor-protocol==0.2.0
     # via
     #   -c requirements.lock
     #   juniper-cascor-worker (pyproject.toml)
-juniper-config-tools==0.1.1
+juniper-config-tools==0.1.2
     # via
     #   -c requirements.lock
     #   juniper-cascor-worker (pyproject.toml)
     #   juniper-logging
-juniper-logging==0.1.1
+juniper-logging==0.1.2
     # via
     #   -c requirements.lock
+    #   juniper-cascor-worker (pyproject.toml)
     #   juniper-cascor-model
 markupsafe==3.0.4
     # via
@@ -91,7 +92,7 @@ networkx==3.7
     # via
     #   -c requirements.lock
     #   torch
-numpy==2.5.5
+numpy==2.6.0
     # via
     #   -c requirements.lock
     #   juniper-cascor-worker (pyproject.toml)
@@ -105,7 +106,7 @@ pydantic-core==2.50.5
     # via
     #   -c requirements.lock
     #   pydantic
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via
     #   -c requirements.lock
     #   juniper-cascor-model

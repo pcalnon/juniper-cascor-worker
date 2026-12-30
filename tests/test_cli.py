@@ -1,9 +1,13 @@
 """Tests for the CLI entry point."""
 
+import json
+import logging
+import os
 import signal
 import sys
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
+import juniper_logging
 import pytest
 
 from juniper_cascor_worker.cli import main
@@ -258,11 +262,15 @@ class TestCLISignalHandler:
 
 
 class TestCLILogging:
-    """Tests for logging configuration in main()."""
+    """Tests for logging configuration in main(): juniper-logging sets it up, the whole level table, every setting through the resolver."""
 
     @patch("juniper_cascor_worker.cli.argparse.ArgumentParser.parse_args")
     def test_logging_basicconfig_called(self, mock_parse_args):
-        """Test that logging.basicConfig is called with correct level."""
+        """main() configures the root logger once, at the requested level.
+
+        Until logging plan PR 3.4 this pinned the ``logging.basicConfig`` call. The setup is now juniper-logging's
+        ``configure``, so the test keeps its name and asserts the same thing of that call, and its effect.
+        """
         mock_args = MagicMock()
         mock_args.legacy = True
         mock_args.manager_host = "127.0.0.1"
@@ -274,14 +282,93 @@ class TestCLILogging:
         mock_args.cascor_path = None
         mock_parse_args.return_value = mock_args
 
-        import logging
-
-        with patch("juniper_cascor_worker.cli.logging") as mock_logging, patch("juniper_cascor_worker.cli._run_legacy"):
-            mock_logging.WARNING = logging.WARNING
-            mock_logging.getLogger.return_value = MagicMock()
-
+        with patch("juniper_cascor_worker.cli.juniper_logging.configure", wraps=juniper_logging.configure) as mock_configure, patch("juniper_cascor_worker.cli._run_legacy"):
             main()
-            mock_logging.basicConfig.assert_called_once()
+
+        mock_configure.assert_called_once()
+        assert mock_configure.call_args.args == ("cascor-worker",)
+        assert mock_configure.call_args.kwargs["level"] == "WARNING"
+        assert logging.getLogger().level == logging.WARNING
+
+    @staticmethod
+    def _main(monkeypatch, *argv):
+        monkeypatch.setattr(sys, "argv", ["juniper-cascor-worker", *argv])
+        with patch("juniper_cascor_worker.cli._run_websocket"):
+            main()
+
+    @pytest.mark.parametrize("name", list(juniper_logging.LEVELS))
+    def test_log_level_takes_every_table_name_in_any_case(self, monkeypatch, name):
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_MODE", "12factor")
+        self._main(monkeypatch, "--log-level", name.lower())
+        assert logging.getLogger().level == juniper_logging.LEVELS[name]
+
+    @pytest.mark.parametrize("value", ["WARN", "NOTSET", "20", ""])
+    def test_an_unknown_log_level_is_refused(self, monkeypatch, capsys, value):
+        before = logging.getLogger().level
+        with pytest.raises(SystemExit) as excinfo:
+            self._main(monkeypatch, "--log-level", value)
+        assert excinfo.value.code == 2
+        assert "unknown log level name" in capsys.readouterr().err
+        assert logging.getLogger().level == before
+
+    @pytest.mark.parametrize(
+        ("env", "argv", "expected"),
+        [
+            pytest.param({}, (), "INFO", id="default"),
+            pytest.param({"JUNIPER_CASCOR_WORKER_LOG_LEVEL": "error"}, (), "ERROR", id="app-variable"),
+            pytest.param({"JUNIPER_LOG_LEVEL": "TRACE"}, (), "TRACE", id="project-variable"),
+            pytest.param({"JUNIPER_CASCOR_WORKER_LOG_LEVEL": "STATUS", "JUNIPER_LOG_LEVEL": "TRACE"}, (), "STATUS", id="app-over-project"),
+            pytest.param({"JUNIPER_CASCOR_WORKER_LOG_LEVEL": "ERROR", "JUNIPER_LOG_LEVEL": "ERROR"}, ("--log-level", "DEBUG"), "DEBUG", id="flag-over-both"),
+        ],
+    )
+    def test_the_level_comes_from_the_flag_then_the_environment(self, monkeypatch, env, argv, expected):
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_MODE", "12factor")
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        self._main(monkeypatch, *argv)
+        assert logging.getLogger().level == juniper_logging.LEVELS[expected]
+
+    @pytest.mark.parametrize(("variable", "value"), [("JUNIPER_CASCOR_WORKER_LOG_LEVEL", "LOUD"), ("JUNIPER_LOG_LEVEL", "WARN"), ("JUNIPER_CASCOR_WORKER_LOG_MODE", "journal"), ("JUNIPER_CASCOR_WORKER_LOG_FORMAT", "xml")])
+    def test_an_unknown_value_in_the_environment_stops_the_worker_and_names_its_variable(self, monkeypatch, capsys, variable, value):
+        monkeypatch.setenv(variable, value)
+        with pytest.raises(SystemExit) as excinfo:
+            self._main(monkeypatch)
+        assert excinfo.value.code == 2
+        assert variable in capsys.readouterr().err
+
+    def test_12factor_mode_writes_one_line_per_record_to_stdout_and_no_file(self, monkeypatch, capsys, tmp_path):
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_MODE", "12factor")
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_DIR", str(tmp_path / "logs"))
+        self._main(monkeypatch)
+        logging.getLogger("juniper_cascor_worker.worker").info("line one\nline two")
+        out = capsys.readouterr().out
+        assert [line for line in out.splitlines() if "line one" in line and "line two" in line], out
+        assert "logging: mode=12factor format=text level=INFO" in out
+        assert not (tmp_path / "logs").exists()
+
+    def test_custom_mode_writes_the_process_file_in_the_directory_the_resolver_chose(self, monkeypatch, capsys, tmp_path):
+        monkeypatch.setenv("JUNIPER_LOG_MODE", "custom")
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_DIR", str(tmp_path / "logs"))
+        self._main(monkeypatch, "--log-level", "debug")
+        logging.getLogger("juniper_cascor_worker.worker").debug("a debug record")
+        log_file = tmp_path / "logs" / f"cascor-worker.{os.getpid()}.log"
+        assert "a debug record" in log_file.read_text()
+        assert "a debug record" in capsys.readouterr().out
+
+    def test_custom_mode_defaults_to_the_application_directory(self, monkeypatch, tmp_path):
+        """With no directory set anywhere, the file goes to juniper-logging's default for ``cascor-worker`` (moved under tmp_path by conftest)."""
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_MODE", "custom")
+        self._main(monkeypatch)
+        assert (tmp_path / "default-logs" / f"cascor-worker.{os.getpid()}.log").is_file()
+        assert juniper_logging.default_log_dir("cascor-worker", platform="linux", environ={"HOME": "/home/u"}).as_posix() == "/home/u/.local/state/juniper/cascor-worker/logs"
+
+    def test_json_format_emits_one_object_per_record(self, monkeypatch, capsys):
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_MODE", "12factor")
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_FORMAT", "json")
+        self._main(monkeypatch)
+        logging.getLogger("juniper_cascor_worker.worker").warning("a json record")
+        records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        assert any(record["message"] == "a json record" and record["level"] == "WARNING" for record in records), records
 
 
 @pytest.mark.unit

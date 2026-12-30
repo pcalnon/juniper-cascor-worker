@@ -27,8 +27,9 @@ import logging
 from typing import Any
 
 import numpy as np
+from juniper_logging import LEVELS
 
-from juniper_cascor_worker.constants import CANDIDATE_CONTROLS, CANDIDATE_UNIT_LOG_LEVEL, CANDIDATE_UNIT_LOG_LEVELS, DEFAULT_ACTIVATION, DEFAULT_CORRELATION, DEFAULT_DENOMINATOR, DEFAULT_DISPLAY_FREQUENCY, DEFAULT_LEARNING_RATE, DEFAULT_NUMERATOR, DEFAULT_RANDOM_MAX_VALUE, DEFAULT_RANDOM_VALUE_SCALE, DEFAULT_SEQUENCE_MAX_VALUE, DEFAULT_TRAINING_EPOCHS, DEFAULT_WEIGHT_SELECTION, NO_BEST_CORR_IDX, NO_EPOCHS_COMPLETED, WEIGHT_SELECTION_KEY, WEIGHT_SELECTIONS
+from juniper_cascor_worker.constants import CANDIDATE_CONTROLS, CANDIDATE_UNIT_LOG_LEVELS, DEFAULT_ACTIVATION, DEFAULT_CORRELATION, DEFAULT_DENOMINATOR, DEFAULT_DISPLAY_FREQUENCY, DEFAULT_LEARNING_RATE, DEFAULT_NUMERATOR, DEFAULT_RANDOM_MAX_VALUE, DEFAULT_RANDOM_VALUE_SCALE, DEFAULT_SEQUENCE_MAX_VALUE, DEFAULT_TRAINING_EPOCHS, DEFAULT_WEIGHT_SELECTION, NO_BEST_CORR_IDX, NO_EPOCHS_COMPLETED, WEIGHT_SELECTION_KEY, WEIGHT_SELECTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -103,10 +104,9 @@ def execute_training_task(
 
     candidate_index = candidate_data.get("candidate_index", 0)
     candidate_uuid = candidate_data.get("candidate_uuid", "")
-    # The candidate logs at the worker's own level, so --log-level WARNING silences its per-epoch INFO.
-    candidate_log_level = logging.getLevelName(logger.getEffectiveLevel())
-    if candidate_log_level not in CANDIDATE_UNIT_LOG_LEVELS:
-        candidate_log_level = CANDIDATE_UNIT_LOG_LEVEL
+    # The candidate logs at the worker's own level, whichever route set it, so a worker at WARNING silences its INFO.
+    worker_level = logger.getEffectiveLevel()
+    candidate_log_level = next((name for name in CANDIDATE_UNIT_LOG_LEVELS if LEVELS[name] >= worker_level), CANDIDATE_UNIT_LOG_LEVELS[-1])
 
     try:
         # Which weights the candidate keeps. A rule this worker's juniper-cascor-model cannot apply fails the task

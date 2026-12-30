@@ -115,7 +115,7 @@ juniper-cascor-worker --legacy --manager-host 192.168.1.10 --manager-port 50000 
 | `--authkey` | TEXT | `None` | Legacy auth key (`--legacy`) |
 | `--workers` | INTEGER | `1` | Legacy worker process count (`--legacy`) |
 | `--mp-context` | CHOICE | `forkserver` | Legacy multiprocessing context (`--legacy`) |
-| `--log-level` | CHOICE | `INFO` | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `--log-level` | LEVEL | unset | Log level: any name of juniper-logging's table, in any case. Unset, `JUNIPER_CASCOR_WORKER_LOG_LEVEL`, then `JUNIPER_LOG_LEVEL`, then `INFO` |
 | `--cascor-path` | TEXT | -- | Path to CasCor src directory (added to `sys.path`) |
 
 Signal handling: first SIGINT/SIGTERM triggers graceful shutdown; second forces exit.

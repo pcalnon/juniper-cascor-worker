@@ -55,6 +55,12 @@ aliases (pre-CFG-06) are documented in [`AGENTS.md`](./AGENTS.md):
 | `JUNIPER_CASCOR_WORKER_HEARTBEAT_INTERVAL` | No | `10.0` | Seconds between heartbeats |
 | `JUNIPER_CASCOR_WORKER_TASK_TIMEOUT` | No | `3600.0` | Max seconds for a single training task |
 | `JUNIPER_CASCOR_WORKER_TLS_CERT` / `_TLS_KEY` / `_TLS_CA` | No | unset | mTLS client cert / key / CA bundle |
+| `JUNIPER_CASCOR_WORKER_LOG_LEVEL` | No | `INFO` | Any level of juniper-logging's table (`TRACE` to `FATAL`), in any case; `--log-level` outranks it |
+| `JUNIPER_CASCOR_WORKER_LOG_MODE` | No | by context | `12factor` (stdout only) or `custom` (a per-process file and the console) |
+
+Logging goes through [juniper-logging](https://pypi.org/project/juniper-logging/); the directory,
+file, format and console settings, and how a candidate's level follows the worker's, are in
+[`docs/REFERENCE.md` § Logging](./docs/REFERENCE.md#logging).
 
 ## Docker
 

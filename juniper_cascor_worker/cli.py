@@ -6,7 +6,9 @@ import logging
 import signal
 import sys
 import threading
+from typing import Any
 
+import juniper_logging
 from juniper_config_tools import env_with_legacy_alias
 
 from juniper_cascor_worker.config import _resolve
@@ -33,8 +35,7 @@ from juniper_cascor_worker.constants import (
     LEGACY_ENV_HEALTH_PORT,
     LEGACY_ENV_SERVER_URL,
     LEGACY_ENV_TASK_TIMEOUT,
-    LOG_FORMAT,
-    VALID_LOG_LEVELS,
+    LOG_APP,
     VALID_MP_CONTEXTS,
 )
 
@@ -44,6 +45,27 @@ from juniper_cascor_worker.constants import (
 # ``cli.py`` does not regress to raw ``os.environ.get`` calls and that the
 # canonical helper stays in the import surface.
 _ = env_with_legacy_alias  # noqa: F841
+
+
+def configure_logging(level: str | int | None = None, **settings: Any) -> juniper_logging.LoggingSetup:
+    """Set the process's logging up through juniper-logging, on the root logger.
+
+    Every setting (level, mode, format, console, directory, file) is decided by the highest of juniper-logging's eight
+    layers that holds a value: ``level`` here (what ``--log-level`` passed) is the object layer, then come
+    ``JUNIPER_CASCOR_WORKER_LOG_<PARAM>``, ``JUNIPER_LOG_<PARAM>``, the application constant (``DEFAULT_LOG_LEVEL``) and
+    juniper-logging's own default. ``settings`` are ``juniper_logging.configure``'s other keyword arguments
+    (``class_settings``, ``app_config``, ``project_config``, ``mode``, ``directory``, ...), for a program that hosts the
+    agent itself. An unknown value raises ``ValueError`` naming where it was set.
+    """
+    return juniper_logging.configure(LOG_APP, level=level, app_constants={"level": DEFAULT_LOG_LEVEL}, **settings)
+
+
+def _log_level(value: str) -> str:
+    """``--log-level``'s type: a name of juniper-logging's level table, in any case. Anything else is an error."""
+    try:
+        return juniper_logging.level_name(juniper_logging.level_number(value))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
 
 
 def main() -> None:
@@ -84,15 +106,21 @@ def main() -> None:
     parser.add_argument("--mp-context", default=DEFAULT_MP_CONTEXT, choices=list(VALID_MP_CONTEXTS), help="[Legacy] Multiprocessing context (default: forkserver)")
 
     # Shared arguments
-    parser.add_argument("--log-level", default=DEFAULT_LOG_LEVEL, choices=list(VALID_LOG_LEVELS), help="Log level (default: INFO)")
+    parser.add_argument(
+        "--log-level",
+        default=None,
+        type=_log_level,
+        metavar="LEVEL",
+        help=f"Log level: {', '.join(juniper_logging.LEVELS)}, in any case (default: JUNIPER_CASCOR_WORKER_LOG_LEVEL, then JUNIPER_LOG_LEVEL, then {DEFAULT_LOG_LEVEL})",
+    )
     parser.add_argument("--cascor-path", help="Path to CasCor src directory (added to sys.path)")
 
     args = parser.parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level),
-        format=LOG_FORMAT,
-    )
+    try:
+        configure_logging(args.log_level)
+    except ValueError as exc:  # an unknown level, mode or format in the environment; the message names the variable
+        parser.error(str(exc))
 
     if args.cascor_path:
         sys.path.insert(0, args.cascor_path)

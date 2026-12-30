@@ -97,7 +97,7 @@ juniper-cascor-worker --legacy [OPTIONS]
 | `--authkey` | TEXT | `None` | Legacy auth key (`--legacy`, fallback: `CASCOR_AUTHKEY`) |
 | `--workers` | INTEGER | `1` | Legacy worker process count (`--legacy`) |
 | `--mp-context` | CHOICE | `forkserver` | Legacy multiprocessing context (`forkserver`, `spawn`, `fork`) |
-| `--log-level` | CHOICE | `INFO` | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `--log-level` | LEVEL | unset | Log level, in any case: `TRACE`, `VERBOSE`, `DEBUG`, `INFO`, `STATUS`, `AUDIT`, `WARNING`, `ERROR`, `CRITICAL`, `FATAL`. Unset, the environment decides, then `INFO` ([Logging](#logging)) |
 | `--cascor-path` | TEXT | -- | Path to CasCor src directory (added to `sys.path`) |
 
 ### Signal Handling
@@ -268,6 +268,43 @@ The cascor source must be on `sys.path` via `--cascor-path <path>` CLI flag or p
 | `CASCOR_MP_CONTEXT` | `"forkserver"` | Legacy | `WorkerConfig.from_env()` | Multiprocessing method |
 
 `CASCOR_API_KEY` is deprecated in worker docs and codepaths. Use `CASCOR_AUTH_TOKEN`.
+
+### Logging
+
+The CLI sets logging up through [juniper-logging](https://pypi.org/project/juniper-logging/)
+(`cli.configure_logging`), on the root logger. Each setting is decided by the first of these that
+holds a value: the flag (level only), `JUNIPER_CASCOR_WORKER_LOG_<PARAM>`, `JUNIPER_LOG_<PARAM>`,
+then the default. An unknown value stops the worker at startup with exit code 2 and names the
+variable; it is never read as `INFO`.
+
+| Setting | Flag | Variables | Default |
+|---------|------|-----------|---------|
+| Level | `--log-level` | `JUNIPER_CASCOR_WORKER_LOG_LEVEL`, `JUNIPER_LOG_LEVEL` | `INFO` |
+| Mode | none | `JUNIPER_CASCOR_WORKER_LOG_MODE`, `JUNIPER_LOG_MODE` | `12factor` under Kubernetes, in a container, or in a systemd unit whose output goes to the journal; `custom` elsewhere |
+| Format | none | `JUNIPER_CASCOR_WORKER_LOG_FORMAT`, `JUNIPER_LOG_FORMAT` | `text` (or `json`) |
+| Console | none | `JUNIPER_CASCOR_WORKER_LOG_CONSOLE`, `JUNIPER_LOG_CONSOLE` | `true` (custom mode only) |
+| Directory | none | `JUNIPER_CASCOR_WORKER_LOG_DIR`, `JUNIPER_LOG_DIR` | `$XDG_STATE_HOME/juniper/cascor-worker/logs` (`~/.local/state/...` when unset; `~/Library/Logs/Juniper/cascor-worker` on macOS) |
+| File | none | `JUNIPER_CASCOR_WORKER_LOG_FILE`, `JUNIPER_LOG_FILE` | `cascor-worker.{pid}.log` |
+
+- **`12factor` mode** writes every record, one line each, to stdout and opens no file.
+- **`custom` mode** writes the process's own file in the directory and, unless the console is off,
+  stdout. A directory that cannot be written does not stop the worker: it says so once on stderr.
+- The first record names the mode, format, level, directory and file.
+- With juniper-logging 0.1.x, a shell that merely inherited systemd's `INVOCATION_ID` or
+  `JOURNAL_STREAM` (an IDE terminal, an agent session) also defaults to `12factor`; from 0.2.0 only a
+  journal-connected stream does. Set the mode variable to be independent of both.
+
+**Candidates.** A `CandidateUnit` logs through juniper-cascor-model's own logger. The worker passes
+it one setting, the level: the root logger's effective level, whichever route set it. A level the
+candidate's logger has no name for (`AUDIT`, or a number between two table levels) becomes the next
+level above it. Its mode, directory and file come from juniper-cascor-model's own variables
+(`JUNIPER_CASCOR_LOG_MODE`, `JUNIPER_CASCOR_LOG_DIR`, ...), so `JUNIPER_CASCOR_WORKER_LOG_MODE` alone
+does not move them; `JUNIPER_LOG_MODE` sets both.
+
+A program that hosts `CascorWorkerAgent` itself, without the CLI, configures logging itself;
+`cli.configure_logging(level, **settings)` is available to it and forwards `settings`
+(`class_settings`, `app_config`, `project_config`, `mode`, `directory`, ...) to
+`juniper_logging.configure`.
 
 ---
 
@@ -557,7 +594,7 @@ juniper-cascor-worker [OPTIONS]
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--log-level CHOICE` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
+| `--log-level LEVEL` | unset | `TRACE`, `VERBOSE`, `DEBUG`, `INFO`, `STATUS`, `AUDIT`, `WARNING`, `ERROR`, `CRITICAL`, `FATAL`, in any case. Unset, the environment decides, then `INFO` ([Logging](#logging)) |
 | `--cascor-path PATH` | unset | Path to CasCor src directory (added to `sys.path`) |
 
 ### Signal Handling

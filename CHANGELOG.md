@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The CLI sets logging up through juniper-logging** (PR 3.4 of juniper-ml's logging plan,
+  `notes/JUNIPER_2026-12-26_JUNIPER-ECOSYSTEM_LOGGING-IMPLEMENTATION-PLAN.md`; LR-10, LR-15, LR-36, LR-86 of
+  `notes/JUNIPER_2026-12-24_JUNIPER-ECOSYSTEM_LOGGING-REQUIREMENTS.md`). It replaces `logging.basicConfig`.
+  - **`--log-level` takes the whole level table**, in any case: `TRACE`, `VERBOSE`, `DEBUG`, `INFO`, `STATUS`,
+    `AUDIT`, `WARNING`, `ERROR`, `CRITICAL`, `FATAL`. It took four names. Any other value is still an error.
+  - **`JUNIPER_CASCOR_WORKER_LOG_LEVEL` and `JUNIPER_LOG_LEVEL` set the level** when the flag is absent; the flag
+    outranks both. The worker had no level variable. An unknown value in either stops the worker at startup with exit
+    code 2 and names the variable.
+  - **Mode, format, console, directory and file resolve the same way**, from `JUNIPER_CASCOR_WORKER_LOG_<PARAM>` and
+    `JUNIPER_LOG_<PARAM>`. In 12-factor mode (the default under Kubernetes, in a container, or in a unit whose output
+    goes to the journal) every record goes to stdout, one line each, and no file is opened. In custom mode (the
+    default elsewhere) the worker also writes `cascor-worker.<pid>.log` under
+    `$XDG_STATE_HOME/juniper/cascor-worker/logs`.
+  - **BREAKING for anything that reads the worker's output**: records go to **stdout**, where `basicConfig` wrote
+    stderr, and the line is juniper-logging's,
+    `[file: function:line] (2026-12-30T03:59:59.045Z) [LEVEL] message`, where it was
+    `2026-12-30 03:59:59,045 [LEVEL] logger.name: message`. The first record names the mode, format, level, directory
+    and file. On a host outside a container or a journal-connected unit the worker now writes a log file.
+- **A candidate's level follows every route that sets the worker's level**, a variable as well as `--log-level`, and
+  `STATUS` reaches it by name. A level its logger has no name for (`AUDIT`, or a number between two table levels)
+  becomes the next level above it, where it became `INFO`: a worker at `AUDIT` no longer gets its candidates' `INFO`
+  records.
+- **New direct dependency: `juniper-logging>=0.1.1,<0.3.0`** (stdlib-only; already installed through
+  juniper-cascor-model).
+- **Both locks were regenerated** by the lockfile-update workflow, which runs when `pyproject.toml` changes. They pin
+  juniper-logging 0.1.2 and juniper-config-tools 0.1.2 (both were 0.1.1; each is a packaging patch with unchanged
+  code), numpy 2.6.0 (was 2.5.5), PyYAML 6.0.5 (was 6.0.4), annotated-types 0.9.0 (was 0.8.0) and filelock 4.7.0 (was
+  4.3.2). `requirements.lock` also moves three CUDA pins (cuda-bindings 13.5.1, cuda-pathfinder 1.10.2,
+  nvidia-nvjitlink 13.5.79). torch stays at the Dockerfile's `ARG TORCH_VERSION`.
+
+### Removed
+
+- `constants.VALID_LOG_LEVELS`, `constants.LOG_FORMAT` and `constants.CANDIDATE_UNIT_LOG_LEVEL`: the level table and
+  the line format are juniper-logging's, and the candidate fallback is the rule above.
+
 ## [0.9.0] - 2026-12-29
 
 ### Changed
