@@ -32,9 +32,39 @@ if sysconfig.get_config_var("Py_GIL_DISABLED") and not os.environ.get("JUNIPER_C
     )
     raise SystemExit(2)
 
+import importlib
+import logging
+
+import juniper_logging
 import pytest
 
 from juniper_cascor_worker.config import WorkerConfig
+from juniper_cascor_worker.constants import LOG_APP
+
+
+@pytest.fixture(autouse=True)
+def _isolated_logging(tmp_path, monkeypatch):
+    """Keep ``cli.main()``'s logging setup inside the test: no file under the real home, no handler left behind.
+
+    ``main()`` sets the root logger up through juniper-logging, whose custom mode writes a file in the default log
+    directory. Many tests call ``main()`` with a cleared environment, so the default itself is moved under ``tmp_path``;
+    a directory set through any layer still resolves as usual. The logging variables of the host shell are removed, and
+    the root and audit loggers get their handlers and levels back afterwards.
+    """
+    # ``juniper_logging.configure`` the attribute is the function; the module of that name holds the default it reads.
+    monkeypatch.setattr(importlib.import_module("juniper_logging.configure"), "default_log_dir", lambda app: tmp_path / "default-logs")
+    for name in list(os.environ):
+        if name.startswith(("JUNIPER_LOG_", "JUNIPER_CASCOR_WORKER_LOG_")):
+            monkeypatch.delenv(name)
+    loggers = (logging.getLogger(), juniper_logging.audit_logger(LOG_APP))
+    saved = [(logger, logger.level, logger.propagate, logger.handlers[:]) for logger in loggers]
+    yield
+    for logger, level, propagate, handlers in saved:
+        for handler in [h for h in logger.handlers if h not in handlers]:
+            logger.removeHandler(handler)
+            handler.close()
+        logger.setLevel(level)
+        logger.propagate = propagate
 
 
 @pytest.fixture()

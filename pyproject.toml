@@ -68,6 +68,10 @@ dependencies = [
     # Floor 0.3.0 (juniper-ml logging plan, phase 2): the candidate logs through juniper-logging's
     # table, one logger per unit, so the level the worker passes is the level that unit logs at.
     "juniper-cascor-model>=0.3.0",
+    # juniper-ml logging plan, PR 3.4: the CLI sets its logging up through juniper-logging (the level table, the
+    # precedence resolver, the two modes). Stdlib-only apart from juniper-config-tools, so it pulls no pydantic.
+    # The cap admits 0.2.x, whose one change is the default mode outside a journal-connected unit.
+    "juniper-logging>=0.1.1,<0.3.0",
 ]
 
 [project.optional-dependencies]

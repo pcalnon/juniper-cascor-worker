@@ -264,9 +264,9 @@ class TestActivationResolution:
 
 @pytest.mark.unit
 class TestCandidateLogLevel:
-    @pytest.mark.parametrize(("worker_level", "expected"), [(logging.WARNING, "WARNING"), (logging.DEBUG, "DEBUG"), (15, "INFO")])
+    @pytest.mark.parametrize(("worker_level", "expected"), [(logging.WARNING, "WARNING"), (logging.DEBUG, "DEBUG"), (15, "INFO"), (1, "TRACE"), (5, "VERBOSE"), (22, "STATUS"), (25, "WARNING"), (60, "FATAL"), (70, "FATAL")])
     def test_candidate_logs_at_the_worker_level(self, worker_level, expected):
-        """The candidate gets the worker's effective level; a level cascor cannot name falls back to INFO."""
+        """The candidate gets the worker's effective level; a level cascor cannot name (15, or AUDIT's 25) becomes the next one above it."""
         mock_cls, _inst = _make_mock_candidate_unit()
         mock_module = MagicMock()
         mock_module.CandidateUnit = mock_cls
@@ -278,6 +278,23 @@ class TestCandidateLogLevel:
                 execute_training_task(_make_candidate_data(), _make_training_params(), _make_tensors())
         finally:
             worker_logger.setLevel(saved)
+
+        assert mock_cls.call_args.kwargs["CandidateUnit__log_level_name"] == expected
+
+    @pytest.mark.parametrize(("env", "flag", "expected"), [({"JUNIPER_CASCOR_WORKER_LOG_LEVEL": "error"}, None, "ERROR"), ({"JUNIPER_LOG_LEVEL": "STATUS"}, None, "STATUS"), ({"JUNIPER_CASCOR_WORKER_LOG_LEVEL": "ERROR"}, "VERBOSE", "VERBOSE"), ({}, None, "INFO")])
+    def test_candidate_level_follows_every_route_that_sets_the_worker_level(self, monkeypatch, env, flag, expected):
+        """The level the CLI's logging setup resolves, from a variable as well as from --log-level, is the candidate's (LR-36, LR-86)."""
+        from juniper_cascor_worker.cli import configure_logging
+
+        monkeypatch.setenv("JUNIPER_CASCOR_WORKER_LOG_MODE", "12factor")
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        configure_logging(flag)
+        mock_cls, _inst = _make_mock_candidate_unit()
+        mock_module = MagicMock()
+        mock_module.CandidateUnit = mock_cls
+        with patch.dict(sys.modules, {"candidate_unit": MagicMock(), "candidate_unit.candidate_unit": mock_module}):
+            execute_training_task(_make_candidate_data(), _make_training_params(), _make_tensors())
 
         assert mock_cls.call_args.kwargs["CandidateUnit__log_level_name"] == expected
 

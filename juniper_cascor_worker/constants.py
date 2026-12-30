@@ -92,11 +92,11 @@ CANDIDATE_CONTROLS: Final[dict[str, str]] = {
 }
 CANDIDATE_CONTROLS_KEY: Final[str] = "candidate_controls"
 
-# CandidateUnit log level (passed to CandidateUnit__log_level_name). A candidate logs at the
-# worker's own effective level (what --log-level set); this is the fallback when that level has
-# no name cascor's Logger knows.
-CANDIDATE_UNIT_LOG_LEVEL: Final[str] = "INFO"
-CANDIDATE_UNIT_LOG_LEVELS: Final[tuple[str, ...]] = ("TRACE", "VERBOSE", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL", "FATAL")
+# The level names a CandidateUnit's logger knows (juniper-cascor-model 0.3.0), lowest first; one is passed as
+# CandidateUnit__log_level_name. A candidate logs at the worker's own effective level, whichever route set it. A level
+# with no name here (AUDIT, or a number between two table levels) becomes the next one above it, so a candidate never
+# logs more than its host asked for.
+CANDIDATE_UNIT_LOG_LEVELS: Final[tuple[str, ...]] = ("TRACE", "VERBOSE", "DEBUG", "INFO", "STATUS", "WARNING", "ERROR", "CRITICAL", "FATAL")
 
 # ---------------------------------------------------------------------------
 # WebSocket Connection
@@ -161,10 +161,12 @@ VALID_MP_CONTEXTS: Final[tuple[str, ...]] = (
     MP_CONTEXT_FORK,
 )
 
-# Logging defaults shared by CLI and runtime.
+# Logging. The CLI sets logging up through juniper-logging, which resolves every setting (level, mode, format, console,
+# directory, file) through its eight layers. LOG_APP is the application's name there: it makes the variables
+# JUNIPER_CASCOR_WORKER_LOG_<PARAM>, the custom-mode directory $XDG_STATE_HOME/juniper/cascor-worker/logs and the file
+# cascor-worker.<pid>.log. DEFAULT_LOG_LEVEL is the application constant, the layer below both environment layers.
+LOG_APP: Final[str] = "cascor-worker"
 DEFAULT_LOG_LEVEL: Final[str] = "INFO"
-VALID_LOG_LEVELS: Final[tuple[str, ...]] = ("DEBUG", "INFO", "WARNING", "ERROR")
-LOG_FORMAT: Final[str] = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 
 # ---------------------------------------------------------------------------
 # Environment Variable Names — CFG-06 (juniper-ml v7 §20)

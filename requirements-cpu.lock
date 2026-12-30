@@ -78,6 +78,7 @@ juniper-config-tools==0.1.1
 juniper-logging==0.1.1
     # via
     #   -c requirements.lock
+    #   juniper-cascor-worker (pyproject.toml)
     #   juniper-cascor-model
 markupsafe==3.0.4
     # via
