@@ -42,6 +42,9 @@ from juniper_logging.testing import precedence_cases
 
 jl_configure = importlib.import_module("juniper_logging.configure")
 real_resolve = jl_configure.resolve
+# The log directory is under the test's tmp_path, which a CI runner puts under the system temp directory, and
+# juniper-logging refuses a directory there. Lift that one refusal, as its own tests do; the prefix stays refused.
+importlib.import_module("juniper_logging.sinks")._forbidden_roots = lambda: [__import__("pathlib").Path(sys.prefix).resolve()]
 ENV = {"app_env": "JUNIPER_CASCOR_WORKER_LOG_LEVEL", "project_env": "JUNIPER_LOG_LEVEL"}
 results, origin = {}, None
 for case in precedence_cases():

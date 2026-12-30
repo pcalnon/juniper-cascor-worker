@@ -34,6 +34,7 @@ if sysconfig.get_config_var("Py_GIL_DISABLED") and not os.environ.get("JUNIPER_C
 
 import importlib
 import logging
+from pathlib import Path
 
 import juniper_logging
 import pytest
@@ -53,6 +54,9 @@ def _isolated_logging(tmp_path, monkeypatch):
     """
     # ``juniper_logging.configure`` the attribute is the function; the module of that name holds the default it reads.
     monkeypatch.setattr(importlib.import_module("juniper_logging.configure"), "default_log_dir", lambda app: tmp_path / "default-logs")
+    # juniper-logging refuses a log directory under the system temp directory, which is where a CI runner puts
+    # ``tmp_path``. Its own tests lift that one refusal the same way; the interpreter's prefix stays refused.
+    monkeypatch.setattr(importlib.import_module("juniper_logging.sinks"), "_forbidden_roots", lambda: [Path(sys.prefix).resolve()])
     for name in list(os.environ):
         if name.startswith(("JUNIPER_LOG_", "JUNIPER_CASCOR_WORKER_LOG_")):
             monkeypatch.delenv(name)
