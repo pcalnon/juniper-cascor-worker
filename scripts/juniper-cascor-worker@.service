@@ -1,0 +1,72 @@
+# =============================================================================
+# juniper-cascor-worker — systemd SYSTEM Service Unit (template: the instance is the account)
+#
+# Runs the same checkout as juniper-cascor-worker.service, from /home/<account>, but is
+# started by the system manager and logs to /var/log/juniper/juniper-cascor-worker.log.
+#
+# Installation, for the account "alice":
+#   # systemd opens the log file before it creates LogsDirectory, so without this
+#   # line the first start fails with status 209/STDOUT.
+#   sudo install -d -o alice -g alice -m 0750 /var/log/juniper
+#   sudo cp scripts/juniper-cascor-worker@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now juniper-cascor-worker@alice
+#
+# Logs:
+#   tail -f /var/log/juniper/juniper-cascor-worker.log
+#   Nothing rotates this file. With logrotate, use `copytruncate`: systemd keeps it open.
+#
+# Prerequisites:
+#   - conda environment "JuniperCascor" with all dependencies installed
+#   - .env file configured in the project root (optional)
+#   - juniper-cascor service running (or CASCOR_SERVER_URL set)
+# =============================================================================
+
+[Unit]
+Description=Juniper CasCor Worker — Distributed CasCor Training Worker
+Documentation=https://github.com/pcalnon/juniper-cascor-worker
+After=network-online.target juniper-cascor@%i.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+LogsDirectory=juniper
+LogsDirectoryMode=0750
+StandardOutput=append:/var/log/juniper/juniper-cascor-worker.log
+StandardError=append:/var/log/juniper/juniper-cascor-worker.log
+WorkingDirectory=/home/%i/Development/python/Juniper/juniper-cascor-worker
+# Candidates log through juniper-cascor-model, whose installed default is
+# ~/.local/state/juniper/juniper-cascor/logs: outside ReadWritePaths, so read-only wherever
+# the manager enforces ProtectHome=read-only below, and every candidate file record would
+# fall back to the console. Send them to the logs/ directory ReadWritePaths grants, beside
+# the worker's own. A JUNIPER_CASCOR_LOG_DIR in .env overrides this.
+Environment=JUNIPER_CASCOR_LOG_DIR=/home/%i/Development/python/Juniper/juniper-cascor-worker/logs
+# Records go to stdout, which systemd appends to the log file. The mode must be named: with both
+# streams in a file, juniper-logging 0.2 would pick `custom` and also write its own file.
+# The directory is used only if .env sets JUNIPER_CASCOR_WORKER_LOG_MODE=custom: the default, ~/.local/state, is read-only here.
+# The second mode is for the candidates, which log through juniper-cascor-model.
+Environment=JUNIPER_CASCOR_WORKER_LOG_MODE=12factor
+Environment=JUNIPER_CASCOR_LOG_MODE=12factor
+Environment=JUNIPER_CASCOR_WORKER_LOG_DIR=/home/%i/Development/python/Juniper/juniper-cascor-worker/logs
+EnvironmentFile=-/home/%i/Development/python/Juniper/juniper-cascor-worker/.env
+ExecStart=/opt/miniforge3/envs/JuniperCascor1/bin/juniper-cascor-worker
+Restart=on-failure
+RestartSec=5
+
+# Resource limits (training workloads — same as cascor)
+MemoryMax=4G
+CPUQuota=400%
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=-/home/%i/Development/python/Juniper/juniper-cascor-worker/logs
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+
+[Install]
+WantedBy=multi-user.target
