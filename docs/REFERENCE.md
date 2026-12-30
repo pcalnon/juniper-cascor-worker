@@ -294,6 +294,12 @@ variable; it is never read as `INFO`.
   `JOURNAL_STREAM` (an IDE terminal, an agent session) also defaults to `12factor`; from 0.2.0 only a
   journal-connected stream does. Set the mode variable to be independent of both.
 
+**systemd units.** `scripts/juniper-cascor-worker.service` is a user unit: it runs in `12factor` mode and the journal keeps its records
+(`journalctl --user -u juniper-cascor-worker`). `scripts/juniper-cascor-worker@.service` is a system unit whose instance is the account it runs as
+(`juniper-cascor-worker@alice`); it appends stdout and stderr to `/var/log/juniper/juniper-cascor-worker.log`. Create that directory before the first
+start, as the unit's header shows: systemd opens the file before it creates `LogsDirectory`, and the start fails with status
+`209/STDOUT` otherwise. Nothing rotates the file. Both units set `JUNIPER_CASCOR_WORKER_LOG_MODE`; a value in `.env` overrides it.
+
 **Candidates.** A `CandidateUnit` logs through juniper-cascor-model's own logger. The worker passes
 it one setting, the level: the root logger's effective level, whichever route set it. A level the
 candidate's logger has no name for (`AUDIT`, or a number between two table levels) becomes the next
@@ -363,7 +369,8 @@ juniper-cascor-worker/
 |   +-- ad-hoc/README.md                # Temporary script conventions
 +-- scripts/                            # Operator/systemd helpers
 |   +-- juniper-cascor-worker-ctl       # Worker service control helper
-|   +-- juniper-cascor-worker.service   # systemd unit template
+|   +-- juniper-cascor-worker.service   # systemd user unit
+|   +-- juniper-cascor-worker@.service  # systemd system unit; logs to /var/log/juniper
 +-- .github/
     +-- workflows/
     |   +-- ci.yml                      # Main CI pipeline
