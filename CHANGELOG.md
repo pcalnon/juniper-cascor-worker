@@ -32,7 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   becomes the next level above it, where it became `INFO`: a worker at `AUDIT` no longer gets its candidates' `INFO`
   records.
 - **New direct dependency: `juniper-logging>=0.1.1,<0.3.0`** (stdlib-only; already installed through
-  juniper-cascor-model). No lock pin moves.
+  juniper-cascor-model).
+- **Both locks were regenerated** by the lockfile-update workflow, which runs when `pyproject.toml` changes. They pin
+  juniper-logging 0.1.2 and juniper-config-tools 0.1.2 (both were 0.1.1; each is a packaging patch with unchanged
+  code), numpy 2.6.0 (was 2.5.5), PyYAML 6.0.5 (was 6.0.4), annotated-types 0.9.0 (was 0.8.0) and filelock 4.7.0 (was
+  4.3.2). `requirements.lock` also moves three CUDA pins (cuda-bindings 13.5.1, cuda-pathfinder 1.10.2,
+  nvidia-nvjitlink 13.5.79). torch stays at the Dockerfile's `ARG TORCH_VERSION`.
 
 ### Removed
 
