@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **CI runs the tests on the installed wheel, with only `$HOME` writable, on x86-64 and arm64** (PR 4.4 and the worker's
+  part of PR 4.5 of juniper-ml's `notes/JUNIPER_2026-12-26_JUNIPER-ECOSYSTEM_LOGGING-IMPLEMENTATION-PLAN.md`; LR-C6, LR-C8).
+  `util/test_installed_wheel.bash` installs the wheel in a container with a read-only root and no checkout, and runs the
+  suite there. `tests/test_installed_wheel.py` starts the real command and trains a real candidate, and requires each to
+  log under `~/.local/state/juniper/`. The Quality Gate needs both legs. No GPU leg: no runner here has a GPU.
+
 ## [0.10.0] - 2026-12-30
 
 ### Changed

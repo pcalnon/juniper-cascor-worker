@@ -359,6 +359,7 @@ juniper-cascor-worker/
 |   +-- pull_requests/                  # PR tracking documents
 +-- util/
 |   +-- run_coverage.bash               # Local coverage-gate helper
+|   +-- test_installed_wheel.bash       # Tests on the installed wheel, only $HOME writable
 |   +-- ad-hoc/README.md                # Temporary script conventions
 +-- scripts/                            # Operator/systemd helpers
 |   +-- juniper-cascor-worker-ctl       # Worker service control helper
@@ -686,6 +687,7 @@ Relocated verbatim from `AGENTS.md` § Quick Reference → Key Files (2026-10-26
 | `docs/QUICK_START.md` | 5-minute install and run guide |
 | `docs/DEVELOPER_CHEATSHEET.md` | Quick-reference for common dev tasks |
 | `util/run_coverage.bash` | Local helper that mirrors the CI aggregate coverage gate |
+| `util/test_installed_wheel.bash [--python VERSION]` | The suite against the installed wheel in a container where only `$HOME` is writable; CI runs it on x86-64 and arm64. Needs Docker |
 | `util/run_tests.py` | Local test runner: CI's test lanes with CI's commands (see [Running Tests Locally](#running-tests-locally)) |
 | `.pre-commit-config.yaml` | Pre-commit hook configuration |
 | `.github/workflows/ci.yml` | CI/CD pipeline |
