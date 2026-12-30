@@ -613,6 +613,26 @@ jobs:
           retention-days: 30
 
   # ═══════════════════════════════════════════════════════════════════════════════════════════════
+  # Installed Wheel: the tests on an external host's terms (logging plan PRs 4.4 and 4.5; LR-C6, LR-C8)
+  # The wheel in a container with a read-only root, where only $HOME is writable, on x86-64 and arm64.
+  # ═══════════════════════════════════════════════════════════════════════════════════════════════
+  installed-wheel:
+    name: Installed Wheel (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: [pre-commit]
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Run the tests against the installed wheel
+        run: bash util/test_installed_wheel.bash
+
+  # ═══════════════════════════════════════════════════════════════════════════════════════════════
   # Dependency Docs: Generate dependency documentation artifacts
   # ═══════════════════════════════════════════════════════════════════════════════════════════════
   dependency-docs:
@@ -1232,7 +1252,7 @@ jobs:
     name: Quality Gate
     runs-on: ubuntu-latest
     if: always()
-    needs: [pre-commit, unit-tests, integration-tests, build, dependency-docs, security, docs, lockfile-check]
+    needs: [pre-commit, unit-tests, integration-tests, build, installed-wheel, dependency-docs, security, docs, lockfile-check]
 
     steps:
       - name: Check Quality Gate Status
@@ -1245,6 +1265,7 @@ jobs:
           echo "Unit Tests:        ${{ needs.unit-tests.result }}"
           echo "Integration Tests: ${{ needs.integration-tests.result }}"
           echo "Build:             ${{ needs.build.result }}"
+          echo "Installed Wheel:   ${{ needs.installed-wheel.result }}"
           echo "Dependency Docs:   ${{ needs.dependency-docs.result }}"
           echo "Security:          ${{ needs.security.result }}"
           echo "Documentation:     ${{ needs.docs.result }}"
@@ -1268,6 +1289,11 @@ jobs:
 
           if [[ "${{ needs.build.result }}" != "success" ]]; then
             echo "::error::Build failed"
+            exit 1
+          fi
+
+          if [[ "${{ needs.installed-wheel.result }}" != "success" ]]; then
+            echo "::error::The tests failed on the installed wheel"
             exit 1
           fi
 

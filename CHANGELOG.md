@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **CI runs the tests on the installed wheel, with only `$HOME` writable, on x86-64 and arm64** (PR 4.4 and the worker's
+  part of PR 4.5 of juniper-ml's `notes/JUNIPER_2026-12-26_JUNIPER-ECOSYSTEM_LOGGING-IMPLEMENTATION-PLAN.md`; LR-C6, LR-C8).
+  `util/test_installed_wheel.bash` installs the wheel in a container with a read-only root and no checkout, and runs the
+  suite there. `tests/test_installed_wheel.py` starts the real command and trains a real candidate, and requires each to
+  log under `~/.local/state/juniper/`. The Quality Gate needs both legs. No GPU leg: no runner here has a GPU.
 - **`scripts/juniper-cascor-worker@.service`, a systemd system unit** (PR 4.3 of juniper-ml's
   `notes/JUNIPER_2026-12-26_JUNIPER-ECOSYSTEM_LOGGING-IMPLEMENTATION-PLAN.md`; LR-04, LR-C4). It appends stdout and stderr
   to `/var/log/juniper/juniper-cascor-worker.log`; the instance is the account it runs as. Create `/var/log/juniper` first, as its header
