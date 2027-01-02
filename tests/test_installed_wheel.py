@@ -77,13 +77,7 @@ def test_candidates_in_many_processes_write_whole_records_to_one_stdout(tmp_path
     # LR-C5's hazard, which LR-C7 repeats: processes that append to one stream tear or interleave their records.
     script = tmp_path / "pool.py"
     script.write_text(
-        "import multiprocessing as mp\n"
-        f"CANDIDATE = {CANDIDATE!r}\n"
-        "def train():\n    exec(CANDIDATE, {})\n"
-        "if __name__ == '__main__':\n"
-        "    workers = [mp.get_context('forkserver').Process(target=train) for _ in range(4)]\n"
-        "    [worker.start() for worker in workers]\n    [worker.join() for worker in workers]\n"
-        "    assert [worker.exitcode for worker in workers] == [0] * 4\n",
+        "import multiprocessing as mp\n" f"CANDIDATE = {CANDIDATE!r}\n" "def train():\n    exec(CANDIDATE, {})\n" "if __name__ == '__main__':\n" "    workers = [mp.get_context('forkserver').Process(target=train) for _ in range(4)]\n" "    [worker.start() for worker in workers]\n    [worker.join() for worker in workers]\n" "    assert [worker.exitcode for worker in workers] == [0] * 4\n",
         encoding="utf-8",
     )
     env = {**os.environ, "JUNIPER_CASCOR_WORKER_LOG_MODE": "12factor", "JUNIPER_CASCOR_LOG_MODE": "12factor"}
