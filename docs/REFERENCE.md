@@ -694,7 +694,7 @@ Relocated verbatim from `AGENTS.md` § Quick Reference → Key Files (2026-10-26
 | `docs/QUICK_START.md` | 5-minute install and run guide |
 | `docs/DEVELOPER_CHEATSHEET.md` | Quick-reference for common dev tasks |
 | `util/run_coverage.bash` | Local helper that mirrors the CI aggregate coverage gate |
-| `util/test_installed_wheel.bash [--python VERSION]` | The suite against the installed wheel in a container where only `$HOME` is writable; CI runs it on x86-64 and arm64. Needs Docker |
+| `util/test_installed_wheel.bash [--python VERSION] [--gpu]` | The suite against the installed wheel in a container where only `$HOME` is writable; CI runs it on x86-64 and arm64. `--gpu` runs it on the host's NVIDIA GPU with the CUDA torch, a download of several GB; no CI runner has a GPU, so run it by hand. Needs Docker, but no NVIDIA container runtime |
 | `util/run_tests.py` | Local test runner: CI's test lanes with CI's commands (see [Running Tests Locally](#running-tests-locally)) |
 | `.pre-commit-config.yaml` | Pre-commit hook configuration |
 | `.github/workflows/ci.yml` | CI/CD pipeline |

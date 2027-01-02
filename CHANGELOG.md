@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `util/test_installed_wheel.bash` installs the wheel in a container with a read-only root and no checkout, and runs the
   suite there. `tests/test_installed_wheel.py` starts the real command and trains a real candidate, and requires each to
   log under `~/.local/state/juniper/`. The Quality Gate needs both legs. No GPU leg: no runner here has a GPU.
+  - **`--gpu` runs the same suite on a host's NVIDIA GPU**, by hand (LR-C7), and fails unless a candidate opened a CUDA context there.
+    Candidates train on the CPU, but seed CUDA too.
+  - Four candidate processes that share one stdout must each write whole records.
 - **`scripts/juniper-cascor-worker@.service`, a systemd system unit** (PR 4.3 of juniper-ml's
   `notes/JUNIPER_2026-12-26_JUNIPER-ECOSYSTEM_LOGGING-IMPLEMENTATION-PLAN.md`; LR-04, LR-C4). It appends stdout and stderr
   to `/var/log/juniper/juniper-cascor-worker.log`; the instance is the account it runs as. Create `/var/log/juniper` first, as its header
@@ -27,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a `.env` that asks for `custom`, and starts when `logs/` does not exist. Copy the unit again to get this.
   - `JUNIPER_CASCOR_LOG_MODE=12factor` is set too, because the candidates log through juniper-cascor-model, which reads
     that name.
+- **Both units' headers say what the worker needs to start**: `JUNIPER_CASCOR_WORKER_SERVER_URL` in `.env`. They called `.env` optional
+  and named the deprecated `CASCOR_SERVER_URL`. They also name the environment the units use, `JuniperCascor1`.
 
 ## [0.10.0] - 2026-12-30
 

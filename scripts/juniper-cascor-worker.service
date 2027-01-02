@@ -12,9 +12,10 @@
 #   journalctl --user -u juniper-cascor-worker -f
 #
 # Prerequisites:
-#   - conda environment "JuniperCascor" with all dependencies installed
-#   - .env file configured in the project root (optional)
-#   - juniper-cascor service running (or CASCOR_SERVER_URL set)
+#   - conda environment "JuniperCascor1" with all dependencies installed
+#   - .env file in the project root that sets JUNIPER_CASCOR_WORKER_SERVER_URL: the worker does not start without it.
+#     For juniper-cascor's own unit it is ws://127.0.0.1:8200/ws/v1/workers
+#   - juniper-cascor service running at that address
 # =============================================================================
 
 [Unit]
